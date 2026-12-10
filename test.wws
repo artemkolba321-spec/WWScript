@@ -34,5 +34,6 @@ class Ecom { // X e-com e_com e.com
     }
 }
 
-Ecom()
+shop := new Ecom()
+shop.getUserData()
 
