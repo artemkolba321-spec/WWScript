@@ -27,9 +27,9 @@ _GUIDES = (
         DOCS_BASE + "#syntax-errors",
     ),
     ErrorGuide(
-        "WWS-RUN-001", "Runtime Error", "Undefined name",
-        "A variable or function is used before it exists in the current scope.",
-        "Check spelling and declaration order; make sure the name is visible in this scope.",
+        "WWS-RUN-001", "Runtime Error", "Execution failed",
+        "A value, operation, or function failed while the program was executing.",
+        "Inspect the error message and call stack, then check the values and operations at the failing location.",
         DOCS_BASE + "#runtime-errors",
     ),
     ErrorGuide(
