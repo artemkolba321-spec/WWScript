@@ -17,7 +17,8 @@ function Find-Python {
     foreach ($candidate in $candidates) {
         $exe = Get-Command $candidate.Command -ErrorAction SilentlyContinue
         if ($null -eq $exe) { continue }
-        & $candidate.Command @($candidate.Prefix + @("-c", "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)")) 2>$null
+        $PythonArgs = @($candidate.Prefix) + @("-c", "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)")
+        & $candidate.Command @PythonArgs 2>$null
         if ($LASTEXITCODE -eq 0) {
             return @{ Command = $candidate.Command; Prefix = $candidate.Prefix }
         }
@@ -37,7 +38,8 @@ try {
 
     New-Item -ItemType Directory -Force -Path $InstallRoot | Out-Null
     if (-not (Test-Path (Join-Path $Venv "Scripts\python.exe"))) {
-        & $Python.Command @($Python.Prefix + @("-m", "venv", $Venv))
+        $VenvArgs = @($Python.Prefix) + @("-m", "venv", $Venv)
+        & $Python.Command @VenvArgs
         if ($LASTEXITCODE -ne 0) { throw "Could not create the Python virtual environment." }
     }
 
