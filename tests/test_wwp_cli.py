@@ -94,7 +94,7 @@ class WWPodeCLITests(unittest.TestCase):
                 output_function=runtime_output.append,
                 module_paths=[app / ".wwp" / "packages"],
             ).interpret(parse(
-                'import library\\nio.print(library.hello())'
+                'import library\nio.print(library.hello())'
             ))
             self.assertEqual(runtime_output, ["hello from installed package"])
 
