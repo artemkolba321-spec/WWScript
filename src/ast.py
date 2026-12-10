@@ -10,6 +10,12 @@ class Program:
 
 
 @dataclass
+class ImportDeclaration:
+    module: str
+    names: list[str] = field(default_factory=list)
+
+
+@dataclass
 class BlockStatement:
     body: list[Any] = field(default_factory=list)
 
