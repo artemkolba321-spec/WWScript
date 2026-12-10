@@ -94,6 +94,32 @@ const users = {
         self.assertIsInstance(collection, ast.CollectionLiteral)
         self.assertEqual(len(collection.elements), 2)
 
+
+    def test_module_declaration(self):
+        module = parse("""
+mod math {
+    fn round(number) {
+        number
+    }
+}
+""").body[0]
+        self.assertIsInstance(module, ast.ModuleDeclaration)
+        self.assertEqual(module.name, "math")
+        self.assertIsInstance(module.body, ast.BlockStatement)
+        self.assertEqual(module.body.body[0].name, "round")
+
+    def test_module_with_multiple_functions(self):
+        module = parse("""
+mod math {
+    fn ceil(number) { number }
+    fn floor(number) { number }
+}
+""").body[0]
+        self.assertEqual(
+            [item.name for item in module.body.body],
+            ["ceil", "floor"],
+        )
+
     def test_unexpected_token(self):
         with self.assertRaises(ParserError):
             parse("let = 3")
