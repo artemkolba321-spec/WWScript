@@ -2,9 +2,25 @@
 
 WWScript (WWS) is an evolving programming language. This repository contains its interpreter, command-line interface, and language tests.
 
-## Install the CLI for development
+## Install
 
 Requires Python 3.10 or newer.
+
+**Linux / macOS (curl):**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/artemkolba321-spec/WWScript/main/install.sh | sh
+```
+
+**Windows PowerShell:**
+
+```powershell
+irm https://raw.githubusercontent.com/artemkolba321-spec/WWScript/main/install.ps1 | iex
+```
+
+Both installers install the `wws` and `wwp` commands in a dedicated virtual environment. They do not modify the system Python installation. On Linux/macOS, add `$HOME/.local/bin` to your PATH if the installer says it is missing. On Windows, the installer adds its Scripts directory to your user PATH.
+
+### Install the CLI for development
 
 From the repository root:
 
@@ -12,7 +28,7 @@ From the repository root:
 python -m pip install -e .
 ```
 
-This installs the `wws` command in editable mode, so changes to the interpreter are immediately available.
+This installs both commands in editable mode, so changes to the interpreter are immediately available.
 
 ## Use the CLI
 
@@ -62,7 +78,7 @@ Preview the files that would be created without changing the filesystem:
 wwp init my-project --dry-run
 ```
 
-The initial project contains `wwp.toml`, `main.wws`, `README.md`, and `.gitignore`.
+The initial project contains `project.toml`, `main.wws`, `README.md`, and `.gitignore`.
 Package installation and dependency management commands will be added in later stages.
 
 ## Interpreter development
