@@ -1,0 +1,91 @@
+"""Command-line interface for WWScript."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from .lexer import LexerError
+from .parser import ParserError, parse
+from .runtime import BackendError, Interpreter, WWSRuntimeError
+
+VERSION = "0.1.0"
+
+
+def _read_source(path_text: str) -> tuple[Path, str]:
+    path = Path(path_text).expanduser()
+    if not path.exists():
+        raise FileNotFoundError(f"WWScript file not found: {path}")
+    if not path.is_file():
+        raise IsADirectoryError(f"Not a file: {path}")
+    if path.suffix != ".wws":
+        raise ValueError(f"Expected a .wws file, got: {path}")
+    return path, path.read_text(encoding="utf-8")
+
+
+def run_file(path_text: str) -> int:
+    try:
+        path, source = _read_source(path_text)
+        program = parse(source)
+        Interpreter().interpret(program)
+        return 0
+    except (OSError, UnicodeError, ValueError, LexerError, ParserError,
+            WWSRuntimeError, BackendError) as error:
+        print(f"wws: {error}", file=sys.stderr)
+        return 1
+
+
+def check_file(path_text: str) -> int:
+    try:
+        path, source = _read_source(path_text)
+        parse(source)
+        print(f"Syntax OK: {path}")
+        return 0
+    except (OSError, UnicodeError, ValueError, LexerError, ParserError) as error:
+        print(f"wws: {error}", file=sys.stderr)
+        return 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="wws",
+        description="WWScript command-line tools",
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"WWScript {VERSION}",
+    )
+    commands = parser.add_subparsers(dest="command")
+
+    run_command = commands.add_parser("run", help="execute a .wws file")
+    run_command.add_argument("file", help="path to the .wws file")
+
+    check_command = commands.add_parser("check", help="check .wws syntax without running it")
+    check_command.add_argument("file", help="path to the .wws file")
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = list(sys.argv[1:] if argv is None else argv)
+
+    # Convenience form: wws main.wws
+    if arguments and arguments[0].endswith(".wws"):
+        arguments.insert(0, "run")
+
+    parser = build_parser()
+    options = parser.parse_args(arguments)
+
+    if options.command == "run":
+        return run_file(options.file)
+    if options.command == "check":
+        return check_file(options.file)
+
+    parser.print_help()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
