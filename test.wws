@@ -1,23 +1,23 @@
-import std.{io, match}
+import std.{io, math}
 
 const USER_DATA = {
     {
         id: 1,
         name: "bob",
         price: 12_000,
-        created_at: match.taimstamptz()
+        created_at: math.taimstamptz()
     },
     {
         id: 2,
         name: "alex",
         price: 1_000_000,
-        created_at: match.taimstamptz()
+        created_at: math.taimstamptz()
     }
     {
         id: 3
         name: "artem",
         price: 30_000_000,
-        created_at: match.taimstamptz()
+        created_at: math.taimstamptz()
     }
 }
 
