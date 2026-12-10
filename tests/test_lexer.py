@@ -7,7 +7,7 @@ class LexerTests(unittest.TestCase):
     def test_keywords_are_recognized_exactly(self):
         source = "import class fn const let mod for case match new if elif else Array async await"
         tokens = tokenize(source)
-        self.assertEqual([t.kind for t in tokens[:-1]], ["KEYWORD"] * 15)
+        self.assertEqual([t.kind for t in tokens[:-1]], ["KEYWORD"] * 16)
 
     def test_identifiers_and_keyword_prefixes(self):
         tokens = tokenize("if ifElse ArrayList my_mod")
