@@ -200,6 +200,73 @@ class Parser:
             break
         return expression
 
+
+    def _brace_literal(self):
+        """Parse an object literal or a collection of brace-delimited values."""
+        self._expect("{")
+
+        if self._match("}"):
+            return ast.ObjectLiteral([])
+
+        following = self.tokens[self.position + 1]
+        is_object = (
+            self._current().kind in ("IDENTIFIER", "KEYWORD")
+            and following.value == ":"
+        )
+
+        if is_object:
+            fields = []
+            while True:
+                key = self._current()
+                if key.kind not in ("IDENTIFIER", "KEYWORD"):
+                    raise ParserError(
+                        f"Expected object field name, got {key.value!r} "
+                        f"at {key.line}:{key.column}"
+                    )
+                self._advance()
+                self._expect(":")
+                fields.append((key.value, self._expression()))
+
+                if self._match(","):
+                    if self._at("}"):
+                        break
+                    continue
+                if self._at("}"):
+                    break
+
+                current = self._current()
+                next_token = self.tokens[self.position + 1]
+                if (current.kind in ("IDENTIFIER", "KEYWORD")
+                        and next_token.value == ":"):
+                    continue
+                raise ParserError(
+                    f"Expected ',' or '}}' after object field, got "
+                    f"{current.value!r} at {current.line}:{current.column}"
+                )
+
+            self._expect("}")
+            return ast.ObjectLiteral(fields)
+
+        elements = []
+        while True:
+            elements.append(self._expression())
+            if self._match(","):
+                if self._at("}"):
+                    break
+                continue
+            if self._at("}"):
+                break
+            if self._at("{"):
+                continue
+            current = self._current()
+            raise ParserError(
+                f"Expected ',' or '}}' after collection element, got "
+                f"{current.value!r} at {current.line}:{current.column}"
+            )
+
+        self._expect("}")
+        return ast.CollectionLiteral(elements)
+
     def _primary(self):
         token = self._current()
         if token.kind == "NUMBER":
@@ -213,6 +280,8 @@ class Parser:
         if token.kind == "IDENTIFIER":
             self._advance()
             return ast.Identifier(token.value)
+        if self._at("{"):
+            return self._brace_literal()
         if self._match("("):
             expression = self._expression()
             self._expect(")")
