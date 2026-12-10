@@ -67,7 +67,7 @@ class CLITests(unittest.TestCase):
     def test_run_discards_partial_output_when_runtime_error_occurs(self):
         with tempfile.TemporaryDirectory() as directory:
             source = (
-                'io.print("this must not appear")\\n'
+                'io.print("this must not appear")\n'
                 'missingName'
             )
             path = self.make_source(directory, "runtime_error.wws", source)
