@@ -1,0 +1,14 @@
+{
+  "iconDefinitions": {
+    "_wwscript": {
+      "iconPath": "../images/wwscript.svg"
+    }
+  },
+  "file": "_wwscript",
+  "fileExtensions": {
+    "wws": "_wwscript"
+  },
+  "languageIds": {
+    "wwscript": "_wwscript"
+  }
+}
