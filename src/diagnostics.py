@@ -56,11 +56,19 @@ _GUIDES = (
         "Provide the required input or handle the end-of-input condition.",
         DOCS_BASE + "#eof-errors",
     ),
+    ErrorGuide(
+        "WWS-BACK-001", "Backend Error", "WWScript interpreter failure",
+        "An internal interpreter component failed. This usually indicates a defect in WWScript itself or an incompatible internal change, not an ordinary mistake in the user's program.",
+        "Save the full diagnostic and report it to the WWScript maintainers with the interpreter version and a minimal reproduction. Do not treat it as a normal user-code runtime error.",
+        DOCS_BASE + "#backend-errors",
+    ),
 )
 
 
 def classify_exception(error: BaseException) -> str:
     """Map host exceptions to the public WWScript diagnostic categories."""
+    if type(error).__name__ == "BackendError":
+        return "Backend Error"
     if isinstance(error, EOFError):
         return "EOF Error"
     if isinstance(error, KeyboardInterrupt):
@@ -89,10 +97,14 @@ def find_solution(error_text: str, category: str | None = None) -> ErrorGuide:
         return _GUIDES[4]
     if category == "EOF Error":
         return _GUIDES[5]
+    if category == "Backend Error":
+        return _GUIDES[6]
     if "undefined name" in text or "not defined" in text:
         return _GUIDES[1]
     if category == "Runtime Error":
         return _GUIDES[1]
+    if category == "Backend Error":
+        return _GUIDES[6]
     return _GUIDES[0]
 
 
