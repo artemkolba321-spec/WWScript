@@ -19,6 +19,25 @@ find_python() {
     return 1
 }
 
+add_to_path_startup() {
+    # Quote the directory as a shell literal so spaces and special characters work.
+    escaped_dir=$(printf '%s' "$BIN_DIR" | sed "s/'/'\\\\''/g")
+    path_line="export PATH='$escaped_dir':\"\$PATH\""
+
+    for startup_file in \
+        "$HOME/.profile" \
+        "$HOME/.bash_profile" \
+        "$HOME/.bashrc" \
+        "$HOME/.zprofile" \
+        "$HOME/.zshrc"
+    do
+        touch "$startup_file"
+        if ! grep -Fqx "$path_line" "$startup_file"; then
+            printf '\n# WWScript CLI\n%s\n' "$path_line" >> "$startup_file"
+        fi
+    done
+}
+
 if ! PYTHON="$(find_python)"; then
     echo "WWScript requires Python 3.10 or newer. Install Python and run this installer again." >&2
     exit 1
@@ -44,14 +63,15 @@ echo "Installing WWScript and WWPode..."
 ln -sf "$VENV/bin/wws" "$BIN_DIR/wws"
 ln -sf "$VENV/bin/wwp" "$BIN_DIR/wwp"
 
+add_to_path_startup
+
 echo ""
 echo "WWScript and WWPode were installed."
 echo "Commands: wws, wwp"
 case ":$PATH:" in
     *":$BIN_DIR:"*) ;;
     *)
-        echo "Add this directory to your PATH:"
-        echo "  $BIN_DIR"
+        echo "Added $BIN_DIR to your shell startup files."
+        echo "Open a new terminal (or run: . ~/.profile) to use wws and wwp."
         ;;
 esac
-echo "Open a new terminal if you update PATH."
