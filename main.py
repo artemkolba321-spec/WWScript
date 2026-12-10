@@ -1,8 +1,18 @@
+from pathlib import Path
+
 from src.parser import parse
+from src.runtime import Interpreter, WWSRuntimeError, BackendError
 
-with open("test.wws", "r", encoding="utf-8") as f:
-    source = f.read()
 
-tree = parse(source)
+def main():
+    source_path = Path(__file__).with_name("test.wws")
+    source = source_path.read_text(encoding="utf-8")
+    program = parse(source)
+    Interpreter().interpret(program)
 
-print(tree)
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (WWSRuntimeError, BackendError) as error:
+        print(error)
