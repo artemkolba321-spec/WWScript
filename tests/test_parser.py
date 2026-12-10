@@ -189,6 +189,10 @@ class Ecom {
         with self.assertRaises(ParserError):
             parse("let = 3")
 
+    def test_adjacent_expressions_on_same_line_are_syntax_error(self):
+        with self.assertRaisesRegex(ParserError, "Unexpected token"):
+            parse("let value = 1 unexpected token")
+
 
 if __name__ == "__main__":
     unittest.main()
