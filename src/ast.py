@@ -1,0 +1,72 @@
+"""Abstract syntax tree node definitions for WWScript."""
+
+from dataclasses import dataclass, field
+from typing import Any
+
+
+@dataclass
+class Program:
+    body: list[Any] = field(default_factory=list)
+
+
+@dataclass
+class BlockStatement:
+    body: list[Any] = field(default_factory=list)
+
+
+@dataclass
+class VariableDeclaration:
+    kind: str
+    name: str
+    initializer: Any
+
+
+@dataclass
+class FunctionDeclaration:
+    name: str
+    parameters: list[str]
+    body: BlockStatement
+    is_async: bool = False
+
+
+@dataclass
+class IfStatement:
+    test: Any
+    consequent: BlockStatement
+    elif_branches: list[tuple[Any, BlockStatement]] = field(default_factory=list)
+    alternate: BlockStatement | None = None
+
+
+@dataclass
+class ExpressionStatement:
+    expression: Any
+
+
+@dataclass
+class Identifier:
+    name: str
+
+
+@dataclass
+class Literal:
+    value: Any
+    raw: str | None = None
+
+
+@dataclass
+class BinaryExpression:
+    left: Any
+    operator: str
+    right: Any
+
+
+@dataclass
+class UnaryExpression:
+    operator: str
+    argument: Any
+
+
+@dataclass
+class CallExpression:
+    callee: Any
+    arguments: list[Any] = field(default_factory=list)
