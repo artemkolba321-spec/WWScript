@@ -1,0 +1,43 @@
+{
+  "name": "wwscript-language",
+  "displayName": "WWScript",
+  "description": "Language support for WWScript (.wws) files.",
+  "version": "0.1.0",
+  "publisher": "artemkolba321-spec",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "wwscript",
+    "wws",
+    "language"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "wwscript",
+        "aliases": [
+          "WWScript",
+          "wwscript",
+          "WWS"
+        ],
+        "extensions": [
+          ".wws"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "wwscript",
+        "scopeName": "source.wwscript",
+        "path": "./syntaxes/wwscript.tmLanguage.json"
+      }
+    ]
+  }
+}
