@@ -44,6 +44,13 @@ class ParserTests(unittest.TestCase):
         self.assertIsInstance(call.callee, ast.MemberExpression)
         self.assertEqual(call.callee.property, "print")
 
+    def test_keyword_as_member_name(self):
+        call = parse("match.taimstamptz()").body[0].expression
+        self.assertIsInstance(call, ast.CallExpression)
+        self.assertIsInstance(call.callee, ast.MemberExpression)
+        self.assertEqual(call.callee.object.name, "match")
+        self.assertEqual(call.callee.property, "taimstamptz")
+
     def test_function(self):
         function = parse("fn greet(name) { io.print(name) }").body[0]
         self.assertIsInstance(function, ast.FunctionDeclaration)
