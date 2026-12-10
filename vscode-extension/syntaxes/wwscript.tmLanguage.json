@@ -1,0 +1,97 @@
+{
+  "scopeName": "source.wwscript",
+  "name": "WWScript",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#keywords" },
+    { "include": "#constants" },
+    { "include": "#functions" },
+    { "include": "#operators" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.wwscript",
+          "match": "//.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.wwscript",
+          "begin": "\"",
+          "end": "\"",
+          "beginCaptures": {
+            "0": { "name": "punctuation.definition.string.begin.wwscript" }
+          },
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.string.end.wwscript" }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.wwscript",
+              "match": "\\\\."
+            },
+            {
+              "name": "constant.other.placeholder.wwscript",
+              "match": "\\^\\([^)]*\\)"
+            }
+          ]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.wwscript",
+          "match": "\\b\\d(?:[\\d_]*\\d)?(?:\\.\\d(?:[\\d_]*\\d)?)?\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "name": "keyword.control.wwscript",
+      "match": "\\b(import|class|fn|const|let|mod|for|case|match|new|if|elif|else|Array|async|await)\\b"
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.boolean.wwscript",
+          "match": "\\b(true|false|null)\\b"
+        }
+      ]
+    },
+    "functions": {
+      "patterns": [
+        {
+          "name": "entity.name.function.wwscript",
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\()"
+        }
+      ]
+    },
+    "operators": {
+      "name": "keyword.operator.wwscript",
+      "match": "=>|:=|==|!=|<=|>=|\\+|-|\\*|/|%|=|<|>|\\^"
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.accessor.wwscript",
+          "match": "\\."
+        },
+        {
+          "name": "punctuation.separator.wwscript",
+          "match": ","
+        },
+        {
+          "name": "punctuation.section.block.wwscript",
+          "match": "[{}\\[\\]()]"
+        }
+      ]
+    }
+  }
+}
