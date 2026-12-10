@@ -5,6 +5,17 @@ from src.parser import ParserError, parse
 
 
 class ParserTests(unittest.TestCase):
+    def test_grouped_import(self):
+        tree = parse("import std.{io, match}")
+        declaration = tree.body[0]
+        self.assertIsInstance(declaration, ast.ImportDeclaration)
+        self.assertEqual(declaration.module, "std")
+        self.assertEqual(declaration.names, ["io", "match"])
+
+    def test_empty_import_list_is_rejected(self):
+        with self.assertRaises(ParserError):
+            parse("import std.{}")
+
     def test_variable_and_precedence(self):
         tree = parse("let total = 2 + 3 * 4")
         declaration = tree.body[0]
