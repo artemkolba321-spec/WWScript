@@ -137,7 +137,11 @@ class _ChainResult:
 
     def except_(self, callback):
         if self.error is not None:
-            callback(self.error)
+            parameters = getattr(getattr(callback, "declaration", None), "parameters", None)
+            if parameters is not None and len(parameters) == 0:
+                callback()
+            else:
+                callback(self.error)
             self.error = None
         return self
 
@@ -149,10 +153,10 @@ class _IOModule:
     def print(self, *values):
         rendered = " ".join(self.interpreter._stringify(value) for value in values)
         rendered = self.interpreter._interpolate(rendered)
-        print(rendered)
+        self.interpreter.output_function(rendered)
 
     def read(self, prompt=""):
-        return input(str(prompt))
+        return self.interpreter.input_function(str(prompt))
 
 
 class _MathModule:
