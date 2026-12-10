@@ -1,18 +1,7 @@
-from pathlib import Path
+"""Backward-compatible entry point for the WWScript CLI."""
 
-from src.parser import parse
-from src.runtime import Interpreter, WWSRuntimeError, BackendError
-
-
-def main():
-    source_path = Path(__file__).with_name("test.wws")
-    source = source_path.read_text(encoding="utf-8")
-    program = parse(source)
-    Interpreter().interpret(program)
+from src.cli import main
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except (WWSRuntimeError, BackendError) as error:
-        print(error)
+    raise SystemExit(main())
