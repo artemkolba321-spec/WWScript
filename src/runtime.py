@@ -637,6 +637,12 @@ class Interpreter:
 
     @staticmethod
     def _stringify(value):
+        if value is True:
+            return "true"
+        if value is False:
+            return "false"
+        if value is None:
+            return "null"
         if isinstance(value, list):
             return "[" + ", ".join(Interpreter._stringify(item) for item in value) + "]"
         if isinstance(value, dict):
