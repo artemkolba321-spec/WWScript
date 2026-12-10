@@ -1,0 +1,189 @@
+"""Recursive-descent parser for the currently supported WWScript subset."""
+
+from . import ast
+from .lexer import tokenize
+
+
+class ParserError(Exception):
+    """Raised when a token sequence does not match the supported grammar."""
+
+
+# Operators are grouped by precedence, from low to high.
+_PRECEDENCE = {
+    "||": 1,
+    "&&": 2,
+    "==": 3, "!=": 3,
+    "<": 4, "<=": 4, ">": 4, ">=": 4,
+    "+": 5, "-": 5,
+    "*": 6, "/": 6, "%": 6,
+}
+
+
+class Parser:
+    def __init__(self, tokens):
+        self.tokens = tokens
+        self.position = 0
+
+    def _current(self):
+        return self.tokens[self.position]
+
+    def _at(self, value):
+        return self._current().value == value
+
+    def _advance(self):
+        token = self._current()
+        if token.kind != "EOF":
+            self.position += 1
+        return token
+
+    def _match(self, value):
+        if self._at(value):
+            return self._advance()
+        return None
+
+    def _expect(self, value):
+        token = self._match(value)
+        if token is None:
+            current = self._current()
+            raise ParserError(
+                f"Expected {value!r}, got {current.value!r} "
+                f"at {current.line}:{current.column}"
+            )
+        return token
+
+    def _expect_kind(self, kind, description=None):
+        token = self._current()
+        if token.kind != kind:
+            expected = description or kind.lower()
+            raise ParserError(
+                f"Expected {expected}, got {token.value!r} "
+                f"at {token.line}:{token.column}"
+            )
+        return self._advance()
+
+    def parse(self):
+        body = []
+        while self._current().kind != "EOF":
+            body.append(self._statement())
+        return ast.Program(body)
+
+    def _statement(self):
+        if self._at("let") or self._at("const"):
+            return self._variable_declaration()
+        if self._at("async") and self.tokens[self.position + 1].value == "fn":
+            self._advance()
+            return self._function_declaration(is_async=True)
+        if self._at("fn"):
+            return self._function_declaration()
+        if self._at("if"):
+            return self._if_statement()
+        if self._at("{"):
+            return self._block()
+        expression = self._expression()
+        return ast.ExpressionStatement(expression)
+
+    def _variable_declaration(self):
+        kind = self._advance().value
+        name = self._expect_kind("IDENTIFIER", "variable name").value
+        self._expect("=")
+        initializer = self._expression()
+        return ast.VariableDeclaration(kind, name, initializer)
+
+    def _function_declaration(self, is_async=False):
+        self._expect("fn")
+        name = self._expect_kind("IDENTIFIER", "function name").value
+        self._expect("(")
+        parameters = []
+        if not self._at(")"):
+            while True:
+                parameters.append(
+                    self._expect_kind("IDENTIFIER", "parameter name").value
+                )
+                if not self._match(","):
+                    break
+        self._expect(")")
+        body = self._block()
+        return ast.FunctionDeclaration(name, parameters, body, is_async)
+
+    def _block(self):
+        self._expect("{")
+        body = []
+        while not self._at("}"):
+            if self._current().kind == "EOF":
+                token = self._current()
+                raise ParserError(
+                    f"Unterminated block at {token.line}:{token.column}"
+                )
+            body.append(self._statement())
+        self._expect("}")
+        return ast.BlockStatement(body)
+
+    def _if_statement(self):
+        self._expect("if")
+        test = self._expression()
+        consequent = self._block()
+        elif_branches = []
+        while self._match("elif"):
+            test = self._expression()
+            elif_branches.append((test, self._block()))
+        alternate = self._block() if self._match("else") else None
+        return ast.IfStatement(test, consequent, elif_branches, alternate)
+
+    def _expression(self, min_precedence=1):
+        left = self._unary()
+        while True:
+            operator = self._current().value
+            precedence = _PRECEDENCE.get(operator, 0)
+            if precedence < min_precedence:
+                break
+            self._advance()
+            right = self._expression(precedence + 1)
+            left = ast.BinaryExpression(left, operator, right)
+        return left
+
+    def _unary(self):
+        if self._at("!") or self._at("-"):
+            operator = self._advance().value
+            return ast.UnaryExpression(operator, self._unary())
+        return self._postfix()
+
+    def _postfix(self):
+        expression = self._primary()
+        while self._match("("):
+            arguments = []
+            if not self._at(")"):
+                while True:
+                    arguments.append(self._expression())
+                    if not self._match(","):
+                        break
+            self._expect(")")
+            expression = ast.CallExpression(expression, arguments)
+        return expression
+
+    def _primary(self):
+        token = self._current()
+        if token.kind == "NUMBER":
+            self._advance()
+            raw = token.value.replace("_", "")
+            value = float(raw) if "." in raw else int(raw)
+            return ast.Literal(value, token.value)
+        if token.kind == "STRING":
+            self._advance()
+            return ast.Literal(token.value, token.value)
+        if token.kind == "IDENTIFIER":
+            self._advance()
+            return ast.Identifier(token.value)
+        if self._match("("):
+            expression = self._expression()
+            self._expect(")")
+            return expression
+        raise ParserError(
+            f"Expected an expression, got {token.value!r} "
+            f"at {token.line}:{token.column}"
+        )
+
+
+def parse(source_or_tokens):
+    """Parse source text or an already-tokenized list into a Program AST."""
+    tokens = tokenize(source_or_tokens) if isinstance(source_or_tokens, str) else source_or_tokens
+    return Parser(tokens).parse()
