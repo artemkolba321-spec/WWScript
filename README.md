@@ -18,7 +18,7 @@ curl -fsSL https://raw.githubusercontent.com/artemkolba321-spec/WWScript/main/in
 irm https://raw.githubusercontent.com/artemkolba321-spec/WWScript/main/install.ps1 | iex
 ```
 
-Both installers install the `wws` and `wwp` commands in a dedicated virtual environment. They do not modify the system Python installation. On Linux/macOS, add `$HOME/.local/bin` to your PATH if the installer says it is missing. On Windows, the installer adds its Scripts directory to your user PATH.
+Both installers install the `wws` and `wwp` commands in a dedicated virtual environment. They do not modify the system Python installation. On Linux/macOS, the installer automatically adds its binary directory to common shell startup files (`.profile`, `.bash_profile`, `.bashrc`, `.zprofile`, and `.zshrc`). Open a new terminal after installation. On Windows, the installer adds its Scripts directory to your user PATH.
 
 ### Install the CLI for development
 
