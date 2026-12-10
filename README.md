@@ -15,7 +15,7 @@ curl -fsSL https://raw.githubusercontent.com/artemkolba321-spec/WWScript/main/in
 **Windows PowerShell (curl):**
 
 ```powershell
-$p="$env:TEMP\\wwscript-install.ps1"; curl.exe -fsSL https://raw.githubusercontent.com/artemkolba321-spec/WWScript/main/install.ps1 -o $p; if ($LASTEXITCODE -eq 0) { powershell.exe -NoProfile -ExecutionPolicy Bypass -File $p; Remove-Item $p }
+curl.exe -fsSL https://raw.githubusercontent.com/artemkolba321-spec/WWScript/main/install.ps1 | Out-String | Invoke-Expression
 ```
 
 Both installers install the `wws` and `wwp` commands in a dedicated virtual environment. They do not modify the system Python installation. On Linux/macOS, the installer automatically adds its binary directory to common shell startup files (`.profile`, `.bash_profile`, `.bashrc`, `.zprofile`, and `.zshrc`). Open a new terminal after installation. On Windows, the installer adds its Scripts directory to your user PATH.
