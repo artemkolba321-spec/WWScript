@@ -81,6 +81,10 @@ wwp init my-project --dry-run
 The initial project contains `project.toml`, `main.wws`, `README.md`, and `.gitignore`.
 Package installation and dependency management commands will be added in later stages.
 
+## Visual Studio Code
+
+An initial WWScript language extension is available in [`vscode-extension/`](vscode-extension/README.md). It provides `.wws` file recognition, syntax highlighting, bracket matching, and automatic closing pairs. See its README for local testing and packaging instructions.
+
 ## Interpreter development
 
 The interpreter is being built in stages:
