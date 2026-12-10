@@ -101,3 +101,10 @@ class ModuleDeclaration:
     """A named module containing a block of declarations/statements."""
     name: str
     body: BlockStatement
+
+
+@dataclass
+class ClassDeclaration:
+    """A class declaration containing a block of members and methods."""
+    name: str
+    body: BlockStatement
