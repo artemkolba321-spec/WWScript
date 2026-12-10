@@ -1,9 +1,8 @@
-from src.lexer import tokenize
+from src.parser import parse
 
 with open("test.wws", "r", encoding="utf-8") as f:
     source = f.read()
 
-tokens = tokenize(source)
+tree = parse(source)
 
-for token in tokens:
-    print(token)
+print(tree)
