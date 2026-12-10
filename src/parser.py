@@ -80,6 +80,8 @@ class Parser:
             return self._import_declaration()
         if self._at("mod"):
             return self._module_declaration()
+        if self._at("class"):
+            return self._class_declaration()
         if self._at("let") or self._at("const"):
             return self._variable_declaration()
         if self._at("async") and self.tokens[self.position + 1].value == "fn":
@@ -116,6 +118,13 @@ class Parser:
                 break
 
         return ast.ImportDeclaration(paths)
+
+    def _class_declaration(self):
+        """Parse a class declaration containing methods and members."""
+        self._expect("class")
+        name = self._expect_kind("IDENTIFIER", "class name").value
+        body = self._block()
+        return ast.ClassDeclaration(name, body)
 
     def _module_declaration(self):
         """Parse a named module declaration: mod name { ... }."""
