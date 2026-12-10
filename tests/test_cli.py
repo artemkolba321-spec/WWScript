@@ -31,6 +31,19 @@ class CLITests(unittest.TestCase):
             self.assertEqual(result, 1)
             self.assertIn("wws:", errors.getvalue())
 
+    def test_wwc_001_is_warning_not_syntax_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = 'name := "Ada"\nio.print("Hello " + name)'
+            path = self.make_source(directory, "style.wws", source)
+            errors = io.StringIO()
+            output = io.StringIO()
+            with contextlib.redirect_stderr(errors), contextlib.redirect_stdout(output):
+                result = check_file(path)
+            self.assertEqual(result, 0)
+            self.assertIn("WWC.001", errors.getvalue())
+            self.assertIn("WARNING", errors.getvalue())
+            self.assertIn("Syntax OK", output.getvalue())
+
     def test_run_executes_source_file(self):
         with tempfile.TemporaryDirectory() as directory:
             source = 'import std.io\nio.print("Hello from WWScript")'
