@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import math as _math
 import re
+import sqlite3 as _sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from . import ast
+from .parser import parse
 
 
 class WWSRuntimeError(Exception):
@@ -180,11 +183,135 @@ class _MathModule:
         return datetime.now(timezone.utc).isoformat()
 
 
+class _RegexModule:
+    __wws_members__ = {"match", "search", "findall", "replace", "split"}
+
+    @staticmethod
+    def match(pattern, text):
+        return re.match(str(pattern), str(text)) is not None
+
+    @staticmethod
+    def search(pattern, text):
+        result = re.search(str(pattern), str(text))
+        if result is None:
+            return None
+        return {
+            "match": result.group(0),
+            "start": result.start(),
+            "end": result.end(),
+            "groups": list(result.groups()),
+        }
+
+    @staticmethod
+    def findall(pattern, text):
+        return re.findall(str(pattern), str(text))
+
+    @staticmethod
+    def replace(pattern, replacement, text, count=0):
+        return re.sub(str(pattern), str(replacement), str(text), count=int(count))
+
+    @staticmethod
+    def split(pattern, text, maxsplit=0):
+        return re.split(str(pattern), str(text), maxsplit=int(maxsplit))
+
+
+class _SQLiteCursor:
+    __wws_members__ = {"fetchone", "fetchall", "rowcount", "lastrowid", "close"}
+
+    def __init__(self, cursor):
+        self._cursor = cursor
+
+    @staticmethod
+    def _row_to_value(row):
+        return None if row is None else dict(row)
+
+    def fetchone(self):
+        return self._row_to_value(self._cursor.fetchone())
+
+    def fetchall(self):
+        return [self._row_to_value(row) for row in self._cursor.fetchall()]
+
+    @property
+    def rowcount(self):
+        return self._cursor.rowcount
+
+    @property
+    def lastrowid(self):
+        return self._cursor.lastrowid
+
+    def close(self):
+        self._cursor.close()
+
+
+class _SQLiteConnection:
+    __wws_members__ = {
+        "execute", "executemany", "executescript", "commit",
+        "rollback", "close", "cursor",
+    }
+
+    def __init__(self, connection):
+        self._connection = connection
+
+    @staticmethod
+    def _parameters(parameters):
+        if parameters is None:
+            return ()
+        if isinstance(parameters, (list, tuple, dict)):
+            return parameters
+        raise WWSRuntimeError("SQLite parameters must be an Array or object")
+
+    def execute(self, sql, parameters=None):
+        cursor = self._connection.execute(
+            str(sql), self._parameters(parameters)
+        )
+        return _SQLiteCursor(cursor)
+
+    def executemany(self, sql, rows):
+        cursor = self._connection.executemany(str(sql), rows)
+        return _SQLiteCursor(cursor)
+
+    def executescript(self, sql):
+        return _SQLiteCursor(self._connection.executescript(str(sql)))
+
+    def commit(self):
+        self._connection.commit()
+
+    def rollback(self):
+        self._connection.rollback()
+
+    def close(self):
+        self._connection.close()
+
+    def cursor(self):
+        return _SQLiteCursor(self._connection.cursor())
+
+
+class _SQLiteModule:
+    __wws_members__ = {"connect"}
+
+    @staticmethod
+    def connect(database, timeout=5.0):
+        connection = _sqlite3.connect(str(database), timeout=float(timeout))
+        connection.row_factory = _sqlite3.Row
+        return _SQLiteConnection(connection)
+
+
 class Interpreter:
-    def __init__(self, input_function=input, output_function=print):
+    def __init__(
+        self,
+        input_function=input,
+        output_function=print,
+        module_paths=None,
+    ):
         self.globals = Environment()
         self.input_function = input_function
         self.output_function = output_function
+        self.module_paths = [
+            Path(path).expanduser().resolve() for path in (module_paths or [])
+        ]
+        self._module_cache = {}
+        self._sqlite_module = _SQLiteModule()
+        self._regex_module = _RegexModule()
         self.globals.define("Array", self._array)
         self.globals.define("io", _IOModule(self))
         self.globals.define("math", _MathModule())
@@ -231,12 +358,18 @@ class Interpreter:
 
     def _execute(self, node):
         if isinstance(node, ast.ImportDeclaration):
-            # std.io and std.math are installed in the global environment.
             for path in node.paths:
-                if path not in (["std", "io"], ["std", "math"]):
+                module = self._builtin_module(path)
+                if module is None:
+                    module = self._load_source_module(path)
+                alias = path[-1]
+                if alias in self.environment.values:
+                    if self.environment.values[alias] is module:
+                        continue
                     raise WWSRuntimeError(
-                        f"Unknown standard module {'/'.join(path)!r}"
+                        f"Name {alias!r} is already declared in this scope"
                     )
+                self.environment.define(alias, module)
             return None
 
         if isinstance(node, ast.VariableDeclaration):
@@ -296,6 +429,81 @@ class Interpreter:
         raise WWSRuntimeError(
             f"Unsupported statement: {type(node).__name__}"
         )
+
+    def _builtin_module(self, path):
+        normalized = tuple(path)
+        if normalized == ("std", "io"):
+            return self.globals.get("io")
+        if normalized == ("std", "math"):
+            return self.globals.get("math")
+        if normalized == ("std", "ext", "rexexp"):
+            return self._regex_module
+        if normalized == ("sqlite3",):
+            return self._sqlite_module
+        if path and path[0] == "std":
+            raise WWSRuntimeError(
+                f"Unknown standard module {'.'.join(path)!r}"
+            )
+        return None
+
+    def _find_module_source(self, path):
+        relative = Path(*path)
+        candidates = []
+        for root in self.module_paths:
+            candidates.extend([
+                root / relative.with_suffix(".wws"),
+                root / relative / "main.wws",
+                root / relative / "src" / "main.wws",
+            ])
+            if len(path) == 1:
+                package_root = root / path[0]
+                manifest = package_root / "project.toml"
+                entry = "main.wws"
+                if manifest.is_file():
+                    try:
+                        manifest_text = manifest.read_text(encoding="utf-8")
+                        match = re.search(
+                            r'(?m)^\\s*entry\\s*=\\s*["\\']([^"\\']+)["\\']',
+                            manifest_text,
+                        )
+                        if match:
+                            entry = match.group(1)
+                    except OSError:
+                        pass
+                candidates.insert(0, package_root / entry)
+        for candidate in candidates:
+            try:
+                resolved = candidate.resolve()
+                if resolved.is_file():
+                    return resolved
+            except OSError:
+                continue
+        return None
+
+    def _load_source_module(self, path):
+        module_name = ".".join(path)
+        cached = self._module_cache.get(module_name)
+        if cached is not None:
+            return cached
+        source_path = self._find_module_source(path)
+        if source_path is None:
+            raise WWSRuntimeError(
+                f"Module {module_name!r} was not found. "
+                "Install the package with WWPode or add its source directory "
+                "to the module search path."
+            )
+        module_environment = Environment(self.globals)
+        self._module_cache[module_name] = module_environment
+        try:
+            source = source_path.read_text(encoding="utf-8")
+            program = parse(source)
+            self._execute_block(
+                ast.BlockStatement(program.body), module_environment
+            )
+        except Exception:
+            self._module_cache.pop(module_name, None)
+            raise
+        return module_environment
 
     def _evaluate(self, node):
         if isinstance(node, ast.Literal):
@@ -386,16 +594,16 @@ class Interpreter:
     def _get_member(self, value, name):
         if isinstance(value, Environment):
             return value.get(name)
-        if isinstance(value, (_IOModule, _MathModule)):
-            # Expose only explicitly defined standard-library functions.
-            if name.startswith("_"):
-                raise WWSRuntimeError(f"Unknown standard module member {name!r}")
-            member = getattr(value, name, None)
-            if member is None or not callable(member):
+        if isinstance(value, (
+            _IOModule, _MathModule, _RegexModule, _SQLiteModule,
+            _SQLiteConnection, _SQLiteCursor,
+        )):
+            allowed = getattr(value, "__wws_members__", set())
+            if name not in allowed:
                 raise WWSRuntimeError(
-                    f"Standard module has no function {name!r}"
+                    f"Module or object has no member {name!r}"
                 )
-            return member
+            return getattr(value, name)
         if isinstance(value, WWSObject):
             return value.get_member(name)
         if isinstance(value, dict):
