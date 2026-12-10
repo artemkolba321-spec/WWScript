@@ -85,6 +85,13 @@ class CallExpression:
 
 
 @dataclass
+class ArrowFunctionExpression:
+    """An anonymous function expression, such as () => { ... }."""
+    parameters: list[str]
+    body: BlockStatement
+
+
+@dataclass
 class ObjectLiteral:
     """An object literal containing named fields."""
     fields: list[tuple[str, Any]] = field(default_factory=list)
