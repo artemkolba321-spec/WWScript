@@ -10,7 +10,7 @@ The interpreter is being built in stages:
 2. Parser — convert tokens into a syntax tree.
 3. Runtime — execute the syntax tree.
 
-The lexer and an initial recursive-descent parser are implemented. Language syntax is defined by the project author; keywords are not renamed or expanded without agreement.
+The lexer, an initial recursive-descent parser, and the first tree-walking runtime are implemented. Language syntax is defined by the project author; keywords are not renamed or expanded without agreement.
 
 ## Current keyword list
 
