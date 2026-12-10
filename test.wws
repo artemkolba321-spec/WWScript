@@ -24,12 +24,11 @@ const USER_DATA = {
 class Ecom { // X e-com e_com e.com
     fn getUserData() {
         USER_DATA
-        .foreach(() => {
-            io.print("USER: ^(USER_DATA)") // можно (USER_DATA) НО это плохой патерн и ^ это ссылка
+        .foreach((user) => {
+            io.print("USER: ^(user)")
         })
         .except(() => {
-            let user: ^str = io.read("что записать") // можно user := ...
-            USER_DATA.add(Array(user))
+            io.print("Ошибка при переборе массива")
         })
     }
 }
