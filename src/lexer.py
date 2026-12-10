@@ -18,7 +18,7 @@ OPERATORS = (
     "+", "-", "*", "/", "%", "<", ">", "=", "!", "^",
 )
 
-PUNCTUATION = set("{}()[],.:;")
+PUNCTUATION = set("{}()[],.:")
 
 @dataclass(frozen=True)
 class Token:
