@@ -15,6 +15,7 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(classify_exception(ModuleNotFoundError()), "Import Error")
         self.assertEqual(classify_exception(OSError()), "Input Error")
         self.assertEqual(classify_exception(RuntimeError()), "Runtime Error")
+        self.assertEqual(classify_exception(type("BackendError", (Exception,), {})()), "Backend Error")
 
     def test_offline_search_finds_undefined_name_guide(self):
         guide = find_solution("Undefined name 'user'", "Runtime Error")
@@ -32,6 +33,12 @@ class DiagnosticTests(unittest.TestCase):
         self.assertIn("main.wws:8:3", report)
         self.assertIn("Suggested fix:", report)
         self.assertIn("https://", report)
+
+    def test_backend_error_has_its_own_offline_guide(self):
+        guide = find_solution("internal interpreter failure", "Backend Error")
+        self.assertEqual(guide.code, "WWS-BACK-001")
+        self.assertIn("interpreter", guide.cause.casefold())
+        self.assertIn("#backend-errors", guide.reference_url)
 
     def test_search_url_can_be_opened_later(self):
         self.assertIn("google.com/search", web_search_url("Undefined name"))
