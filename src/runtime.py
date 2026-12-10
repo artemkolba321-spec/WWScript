@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import json as _json
 import math as _math
 import re
+import shutil as _shutil
 import sqlite3 as _sqlite3
+import urllib.error as _urlerror
+import urllib.parse as _urlparse
+import urllib.request as _urlrequest
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -300,6 +305,178 @@ class _SQLiteModule:
         return _SQLiteConnection(connection)
 
 
+
+
+class _JSONModule:
+    __wws_members__ = {"parse", "stringify"}
+
+    @staticmethod
+    def parse(text):
+        return _json.loads(str(text))
+
+    @staticmethod
+    def stringify(value, indent=None):
+        options = {"ensure_ascii": False}
+        if indent is not None:
+            options["indent"] = int(indent)
+        return _json.dumps(value, **options)
+
+
+class _FileSystemModule:
+    __wws_members__ = {
+        "readFile", "writeFile", "appendFile", "exists", "isFile", "isDir",
+        "mkdir", "listDir", "remove", "copy", "move", "join",
+    }
+
+    @staticmethod
+    def readFile(path, encoding="utf-8"):
+        return Path(str(path)).expanduser().read_text(encoding=str(encoding))
+
+    @staticmethod
+    def writeFile(path, content, encoding="utf-8"):
+        Path(str(path)).expanduser().write_text(
+            str(content), encoding=str(encoding)
+        )
+
+    @staticmethod
+    def appendFile(path, content, encoding="utf-8"):
+        with Path(str(path)).expanduser().open(
+            "a", encoding=str(encoding), newline=""
+        ) as file:
+            file.write(str(content))
+
+    @staticmethod
+    def exists(path):
+        return Path(str(path)).expanduser().exists()
+
+    @staticmethod
+    def isFile(path):
+        return Path(str(path)).expanduser().is_file()
+
+    @staticmethod
+    def isDir(path):
+        return Path(str(path)).expanduser().is_dir()
+
+    @staticmethod
+    def mkdir(path, recursive=True):
+        target = Path(str(path)).expanduser()
+        target.mkdir(parents=bool(recursive), exist_ok=True)
+
+    @staticmethod
+    def listDir(path="."):
+        target = Path(str(path)).expanduser()
+        return sorted(item.name for item in target.iterdir())
+
+    @staticmethod
+    def remove(path, recursive=False):
+        target = Path(str(path)).expanduser()
+        if target.is_dir() and not target.is_symlink():
+            if recursive:
+                _shutil.rmtree(target)
+            else:
+                target.rmdir()
+        else:
+            target.unlink()
+
+    @staticmethod
+    def copy(source, destination):
+        source_path = Path(str(source)).expanduser()
+        destination_path = Path(str(destination)).expanduser()
+        if source_path.is_dir():
+            _shutil.copytree(source_path, destination_path)
+        else:
+            _shutil.copy2(source_path, destination_path)
+
+    @staticmethod
+    def move(source, destination):
+        _shutil.move(str(Path(str(source)).expanduser()),
+                     str(Path(str(destination)).expanduser()))
+
+    @staticmethod
+    def join(*parts):
+        if not parts:
+            return ""
+        return str(Path(str(parts[0])).joinpath(*(str(part) for part in parts[1:])))
+
+
+class _HTTPModule:
+    __wws_members__ = {"request", "get", "post", "put", "patch", "delete"}
+
+    @staticmethod
+    def request(method, url, headers=None, body=None, timeout=10):
+        method = str(method).upper()
+        url = str(url)
+        parsed = _urlparse.urlsplit(url)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise WWSRuntimeError("HTTP URL must use the http:// or https:// scheme")
+
+        request_headers = {}
+        if headers is not None:
+            if not isinstance(headers, dict):
+                raise WWSRuntimeError("HTTP headers must be an object")
+            request_headers = {
+                str(key): str(value) for key, value in headers.items()
+            }
+
+        payload = None
+        if body is not None:
+            if isinstance(body, (dict, list)):
+                payload = _json.dumps(body, ensure_ascii=False).encode("utf-8")
+                request_headers.setdefault("Content-Type", "application/json")
+            elif isinstance(body, str):
+                payload = body.encode("utf-8")
+            else:
+                raise WWSRuntimeError(
+                    "HTTP body must be a string, object, Array, or null"
+                )
+
+        request = _urlrequest.Request(
+            url,
+            data=payload,
+            headers=request_headers,
+            method=method,
+        )
+
+        try:
+            response = _urlrequest.urlopen(request, timeout=float(timeout))
+        except _urlerror.HTTPError as error:
+            response = error
+
+        with response:
+            status = int(response.status)
+            response_headers = {
+                str(key): str(value) for key, value in response.headers.items()
+            }
+            response_body = response.read().decode("utf-8", errors="replace")
+
+        return {
+            "status": status,
+            "ok": 200 <= status < 300,
+            "headers": response_headers,
+            "body": response_body,
+        }
+
+    @staticmethod
+    def get(url, headers=None, timeout=10):
+        return _HTTPModule.request("GET", url, headers, None, timeout)
+
+    @staticmethod
+    def post(url, body=None, headers=None, timeout=10):
+        return _HTTPModule.request("POST", url, headers, body, timeout)
+
+    @staticmethod
+    def put(url, body=None, headers=None, timeout=10):
+        return _HTTPModule.request("PUT", url, headers, body, timeout)
+
+    @staticmethod
+    def patch(url, body=None, headers=None, timeout=10):
+        return _HTTPModule.request("PATCH", url, headers, body, timeout)
+
+    @staticmethod
+    def delete(url, headers=None, timeout=10):
+        return _HTTPModule.request("DELETE", url, headers, None, timeout)
+
+
 class Interpreter:
     def __init__(
         self,
@@ -316,6 +493,9 @@ class Interpreter:
         self._module_cache = {}
         self._sqlite_module = _SQLiteModule()
         self._regex_module = _RegexModule()
+        self._json_module = _JSONModule()
+        self._fs_module = _FileSystemModule()
+        self._http_module = _HTTPModule()
         self.globals.define("Array", self._array)
         self.globals.define("io", _IOModule(self))
         self.globals.define("math", _MathModule())
@@ -442,6 +622,12 @@ class Interpreter:
             return self.globals.get("math")
         if normalized == ("std", "ext", "rexexp"):
             return self._regex_module
+        if normalized == ("std", "ext", "json"):
+            return self._json_module
+        if normalized == ("std", "fs"):
+            return self._fs_module
+        if normalized == ("std", "net", "http"):
+            return self._http_module
         if normalized == ("sqlite3",):
             return self._sqlite_module
         if path and path[0] == "std":
@@ -606,7 +792,8 @@ class Interpreter:
             return value.get(name)
         if isinstance(value, (
             _IOModule, _MathModule, _RegexModule, _SQLiteModule,
-            _SQLiteConnection, _SQLiteCursor,
+            _SQLiteConnection, _SQLiteCursor, _JSONModule,
+            _FileSystemModule, _HTTPModule,
         )):
             allowed = getattr(value, "__wws_members__", set())
             if name not in allowed:
