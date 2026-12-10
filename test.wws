@@ -1,0 +1,38 @@
+import std.{io, match}
+
+const USER_DATA = {
+    {
+        id: 1,
+        name: "bob",
+        price: 12_000,
+        created_at: match.taimstamptz()
+    },
+    {
+        id: 2,
+        name: "alex",
+        price: 1_000_000,
+        created_at: match.taimstamptz()
+    }
+    {
+        id: 3
+        name: "artem",
+        price: 30_000_000,
+        created_at: match.taimstamptz()
+    }
+}
+
+class Ecom { // X e-com e_com e.com
+    fn getUserData() {
+        USER_DATA
+        .foreach(() => {
+            io.print("USER: ^(USER_DATA)") // можно (USER_DATA) НО это плохой патерн и ^ это ссылка
+        })
+        .except(() => {
+            let user: ^str = io.read("что записать") // можно user := ...
+            USER_DATA.add(Array(user))
+        })
+    }
+}
+
+Ecom()
+
