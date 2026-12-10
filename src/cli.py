@@ -39,10 +39,17 @@ def run_file(path_text: str) -> int:
     try:
         path, source = _read_source(path_text)
         program = parse(source)
-        _print_wwc_warnings(program, source)
-        Interpreter(
+        buffered_output = []
+        interpreter = Interpreter(
+            output_function=buffered_output.append,
             module_paths=[path.parent / ".wwp" / "packages", path.parent]
-        ).interpret(program)
+        )
+        interpreter.interpret(program)
+
+        # Publish program output and style warnings only after successful execution.
+        _print_wwc_warnings(program, source)
+        for line in buffered_output:
+            print(line)
         return 0
     except BackendError as error:
         print("wws: " + format_diagnostic(error, filename=path_text), file=sys.stderr)
