@@ -194,6 +194,20 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaises(WWSRuntimeError):
             Interpreter().interpret(parse("missingName"))
 
+    def test_syntax_error_in_imported_module_is_not_wrapped_as_runtime_error(self):
+        import tempfile
+        from pathlib import Path
+        from src.parser import ParserError
+
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "broken.wws").write_text(
+                "let value = 1 unexpected token",
+                encoding="utf-8",
+            )
+            interpreter = Interpreter(module_paths=[directory])
+            with self.assertRaises(ParserError):
+                interpreter.interpret(parse("import broken"))
+
 
 if __name__ == "__main__":
     unittest.main()
