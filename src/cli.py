@@ -44,9 +44,12 @@ def run_file(path_text: str) -> int:
             module_paths=[path.parent / ".wwp" / "packages", path.parent]
         ).interpret(program)
         return 0
+    except BackendError as error:
+        print(f"wws: internal backend failure: {error}", file=sys.stderr)
+        return 1
     except (OSError, UnicodeError, ValueError, LexerError, ParserError,
-            WWSRuntimeError, BackendError) as error:
-        print(format_diagnostic(error, filename=path_text), file=sys.stderr)
+            WWSRuntimeError, EOFError, KeyboardInterrupt) as error:
+        print("wws: " + format_diagnostic(error, filename=path_text), file=sys.stderr)
         return 1
 
 
@@ -58,7 +61,7 @@ def check_file(path_text: str) -> int:
         print(f"Syntax OK: {path}")
         return 0
     except (OSError, UnicodeError, ValueError, LexerError, ParserError) as error:
-        print(format_diagnostic(error, filename=path_text), file=sys.stderr)
+        print("wws: " + format_diagnostic(error, filename=path_text), file=sys.stderr)
         return 1
 
 
