@@ -94,3 +94,10 @@ class ObjectLiteral:
 class CollectionLiteral:
     """A collection literal containing ordered elements."""
     elements: list[Any] = field(default_factory=list)
+
+
+@dataclass
+class ModuleDeclaration:
+    """A named module containing a block of declarations/statements."""
+    name: str
+    body: BlockStatement
