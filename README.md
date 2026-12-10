@@ -10,7 +10,7 @@ The interpreter is being built in stages:
 2. Parser — convert tokens into a syntax tree.
 3. Runtime — execute the syntax tree.
 
-The first implementation stage focuses on the lexer. Language syntax is defined by the project author; keywords are not renamed or expanded without agreement.
+The lexer and an initial recursive-descent parser are implemented. Language syntax is defined by the project author; keywords are not renamed or expanded without agreement.
 
 ## Current keyword list
 
@@ -26,6 +26,20 @@ From the repository root:
 python -m unittest discover -s tests -v
 ```
 
+## Module syntax
+
+Named module declarations are parsed with `mod`:
+
+```wws
+mod math {
+    fn round(number) {
+        number
+    }
+}
+```
+
+This stage adds the module declaration to the syntax tree. Module loading, symbol scopes, and execution are not implemented yet.
+
 ## Status
 
-Early development. The lexer is the first implemented component; parsing and execution are not yet available.
+Early development. The lexer and a growing subset of the parser are implemented. Runtime execution and module loading are still pending.
