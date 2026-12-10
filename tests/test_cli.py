@@ -64,6 +64,18 @@ class CLITests(unittest.TestCase):
             self.assertEqual(result, 0)
             self.assertIn("Hello from WWScript", output.getvalue())
 
+    def test_run_reports_unexpected_token_as_syntax_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_source(
+                directory, "invalid.wws", "let value = 1 unexpected token"
+            )
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                result = run_file(path)
+            self.assertEqual(result, 1)
+            self.assertIn("[Syntax Error] WWS-SYN-001", errors.getvalue())
+            self.assertNotIn("[Runtime Error]", errors.getvalue())
+
     def test_run_rejects_missing_file(self):
         with tempfile.TemporaryDirectory() as directory:
             missing = str(Path(directory) / "missing.wws")
