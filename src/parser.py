@@ -136,8 +136,15 @@ class Parser:
     def _variable_declaration(self):
         kind = self._advance().value
         name = self._expect_kind("IDENTIFIER", "variable name").value
+        type_annotation = None
+        if self._match(":"):
+            reference_prefix = "^" if self._match("^") else ""
+            type_name = self._expect_kind("IDENTIFIER", "type name").value
+            type_annotation = reference_prefix + type_name
         self._expect("=")
-        return ast.VariableDeclaration(kind, name, self._expression())
+        return ast.VariableDeclaration(
+            kind, name, self._expression(), type_annotation
+        )
 
     def _function_declaration(self, is_async=False):
         self._expect("fn")
