@@ -51,6 +51,13 @@ class RuntimeTests(unittest.TestCase):
         )
         self.assertEqual(output, ["[1, 2]"])
 
+    def test_new_class_instantiation_and_method_call(self):
+        _, output = self.run_source(
+            'class Ecom { fn getUserData() { io.print("users") } }\n'
+            'shop := new Ecom\nshop.getUserData()'
+        )
+        self.assertEqual(output, ["users"])
+
     def test_class_instantiation(self):
         _, output = self.run_source(
             'class Greeter { fn greet() { io.print("hello") } }\n'
