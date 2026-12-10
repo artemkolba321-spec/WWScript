@@ -42,4 +42,4 @@ This stage adds the module declaration to the syntax tree. Module loading, symbo
 
 ## Status
 
-Early development. The lexer and a growing subset of the parser are implemented. Runtime execution and module loading are still pending.
+Early development. The lexer, parser, and first tree-walking runtime are implemented. The runtime currently supports variables/constants, expressions, functions, classes and instances, if/elif/else, object and collection literals, callbacks, Array construction, basic std.io/std.math access, and simple string interpolation. Full module loading, async/await, for/case/match, return statements, complete type checking, and memory/reference management are not implemented yet.
