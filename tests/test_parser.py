@@ -120,6 +120,24 @@ mod math {
             ["ceil", "floor"],
         )
 
+
+    def test_class_declaration(self):
+        declaration = parse("""
+class Ecom {
+    fn getUserData() {
+        io.print("users")
+    }
+}
+""").body[0]
+        self.assertIsInstance(declaration, ast.ClassDeclaration)
+        self.assertEqual(declaration.name, "Ecom")
+        self.assertIsInstance(declaration.body, ast.BlockStatement)
+        self.assertIsInstance(
+            declaration.body.body[0],
+            ast.FunctionDeclaration,
+        )
+        self.assertEqual(declaration.body.body[0].name, "getUserData")
+
     def test_unexpected_token(self):
         with self.assertRaises(ParserError):
             parse("let = 3")
