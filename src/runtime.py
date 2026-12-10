@@ -377,6 +377,16 @@ class Interpreter:
     def _get_member(self, value, name):
         if isinstance(value, Environment):
             return value.get(name)
+        if isinstance(value, (_IOModule, _MathModule)):
+            # Expose only explicitly defined standard-library functions.
+            if name.startswith("_"):
+                raise WWSRuntimeError(f"Unknown standard module member {name!r}")
+            member = getattr(value, name, None)
+            if member is None or not callable(member):
+                raise WWSRuntimeError(
+                    f"Standard module has no function {name!r}"
+                )
+            return member
         if isinstance(value, WWSObject):
             return value.get_member(name)
         if isinstance(value, dict):
