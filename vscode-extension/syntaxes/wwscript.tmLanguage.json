@@ -69,7 +69,7 @@
       "patterns": [
         {
           "name": "entity.name.function.wwscript",
-          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\()"
+          "match": "\\b([A-Za-z][A-Za-z0-9]*)(?=\\s*\\()"
         }
       ]
     },

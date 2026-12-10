@@ -4,7 +4,7 @@
   "description": "Language support for WWScript (.wws) files.",
   "version": "0.1.0",
   "publisher": "artemkolba321-spec",
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "engines": {
     "vscode": "^1.85.0"
   },
