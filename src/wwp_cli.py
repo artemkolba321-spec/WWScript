@@ -38,7 +38,8 @@ def _project_files(project_name: str) -> dict[str, str]:
 
 
 def init_project(name: str | None = None, dry_run: bool = False) -> int:
-    project_name = name or Path.cwd().name
+    target = Path(name).expanduser() if name else Path.cwd()
+    project_name = target.name
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", project_name):
         print(
             "wwp: project name may contain only letters, numbers, '-' and '_' "
@@ -47,7 +48,6 @@ def init_project(name: str | None = None, dry_run: bool = False) -> int:
         )
         return 1
 
-    target = Path(name).expanduser() if name else Path.cwd()
     files = _project_files(project_name)
 
     conflicts = [str(target / filename) for filename in files if (target / filename).exists()]
