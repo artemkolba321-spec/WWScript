@@ -108,7 +108,7 @@ class RuntimeTests(unittest.TestCase):
     def test_json_extension_module(self):
         _, output = self.run_source(
             'import std.ext.json\n'
-            'value := json.parse("{\"name\":\"Ada\",\"active\":true}")\n'
+            "value := json.parse('{\"name\":\"Ada\",\"active\":true}')\n"
             'io.print(value.name)\n'
             'io.print(json.stringify(value))'
         )
