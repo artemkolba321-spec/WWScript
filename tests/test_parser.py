@@ -138,6 +138,17 @@ class Ecom {
         )
         self.assertEqual(declaration.body.body[0].name, "getUserData")
 
+    def test_empty_arrow_function_callback(self):
+        callback = parse("items.foreach(() => { io.print(1) })").body[0].expression.arguments[0]
+        self.assertIsInstance(callback, ast.ArrowFunctionExpression)
+        self.assertEqual(callback.parameters, [])
+        self.assertIsInstance(callback.body, ast.BlockStatement)
+
+    def test_arrow_function_with_parameter(self):
+        callback = parse("items.foreach((item) => { io.print(item) })").body[0].expression.arguments[0]
+        self.assertIsInstance(callback, ast.ArrowFunctionExpression)
+        self.assertEqual(callback.parameters, ["item"])
+
     def test_unexpected_token(self):
         with self.assertRaises(ParserError):
             parse("let = 3")
