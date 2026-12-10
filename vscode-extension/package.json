@@ -37,6 +37,13 @@
         "scopeName": "source.wwscript",
         "path": "./syntaxes/wwscript.tmLanguage.json"
       }
+    ],
+    "iconThemes": [
+      {
+        "id": "wwscript-icons",
+        "label": "WWScript Icons",
+        "path": "./themes/wwscript-icon-theme.json"
+      }
     ]
   }
 }
