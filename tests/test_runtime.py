@@ -87,7 +87,7 @@ class RuntimeTests(unittest.TestCase):
             'import std.ext.rexexp\n'
             'io.print(rexexp.match("^WW", "WWScript"))\n'
             'io.print(rexexp.replace("[0-9]+", "X", "ID-123"))\n'
-            'io.print(rexexp.findall("[A-Z]+", "WWScript SQL"))'
+            'io.print(rexexp.findall("[A-Z]+", "WW SQL"))'
         )
         self.assertEqual(output, ["true", "ID-X", "['WW', 'SQL']"])
 
