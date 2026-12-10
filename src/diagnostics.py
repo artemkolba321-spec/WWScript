@@ -117,6 +117,7 @@ def format_diagnostic(error: BaseException, *, filename: str = "<input>",
         f"Possible cause: {guide.cause}",
         f"Suggested fix: {guide.fix}",
         f"Reference: {guide.reference_url}",
+        f"Search: {web_search_url(guide.code + ' ' + guide.title)}",
     ))
 
 
