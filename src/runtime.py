@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from . import ast
-from .parser import parse
+from .lexer import LexerError
+from .parser import ParserError, parse
 
 
 class WWSRuntimeError(Exception):
@@ -516,7 +517,7 @@ class Interpreter:
     def interpret(self, program: ast.Program):
         try:
             return self._execute_block(ast.BlockStatement(program.body), self.globals)
-        except WWSRuntimeError:
+        except (WWSRuntimeError, LexerError, ParserError):
             raise
         except Exception as error:
             raise BackendError(
@@ -776,7 +777,7 @@ class Interpreter:
                 )
             try:
                 return callee(*arguments)
-            except WWSRuntimeError:
+            except (WWSRuntimeError, LexerError, ParserError):
                 raise
             except Exception as error:
                 raise WWSRuntimeError(
