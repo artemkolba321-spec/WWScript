@@ -13,7 +13,7 @@ PROJECT_ID_PATTERN = r"[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z][A-Za-z0-9-]*)+"
 
 def _project_files(project_name: str, project_id: str) -> dict[str, str]:
     return {
-        "wwp.toml": (
+        "project.toml": (
             "[project]\n"
             f'id = "{project_id}"\n'
             f'name = "{project_name}"\n'
