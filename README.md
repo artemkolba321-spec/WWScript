@@ -46,6 +46,25 @@ You can also run the CLI without installing it:
 python -m src.cli run main.wws
 ```
 
+## WWPode CLI
+
+WWPode provides the `wwp` project and package-management command.
+
+After installing the project in editable mode, create a project with:
+
+```bash
+wwp init my-project
+```
+
+Preview the files that would be created without changing the filesystem:
+
+```bash
+wwp init my-project --dry-run
+```
+
+The initial project contains `wwp.toml`, `main.wws`, `README.md`, and `.gitignore`.
+Package installation and dependency management commands will be added in later stages.
+
 ## Interpreter development
 
 The interpreter is being built in stages:
