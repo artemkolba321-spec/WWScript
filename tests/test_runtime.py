@@ -104,6 +104,65 @@ class RuntimeTests(unittest.TestCase):
         )
         self.assertEqual(output, ["1", "Ada"])
 
+
+    def test_json_extension_module(self):
+        _, output = self.run_source(
+            'import std.ext.json\n'
+            'value := json.parse("{\"name\":\"Ada\",\"active\":true}")\n'
+            'io.print(value.name)\n'
+            'io.print(json.stringify(value))'
+        )
+        self.assertEqual(
+            output,
+            ["Ada", '{"name": "Ada", "active": true}'],
+        )
+
+    def test_filesystem_module(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            file_path = Path(directory, "notes.txt")
+            source = (
+                'import std.fs\n'
+                f'fs.writeFile("{file_path.as_posix()}", "hello")\n'
+                f'fs.appendFile("{file_path.as_posix()}", " WWScript")\n'
+                f'io.print(fs.readFile("{file_path.as_posix()}"))\n'
+                f'io.print(fs.isFile("{file_path.as_posix()}"))\n'
+                f'fs.remove("{file_path.as_posix()}")'
+            )
+            _, output = self.run_source(source)
+        self.assertEqual(output, ["hello WWScript", "true"])
+        self.assertFalse(file_path.exists())
+
+    def test_http_module_get(self):
+        from unittest.mock import patch
+
+        class FakeResponse:
+            status = 200
+            headers = {"Content-Type": "text/plain; charset=utf-8"}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *arguments):
+                return False
+
+            def read(self):
+                return b"hello from HTTP"
+
+        output = []
+        with patch("src.runtime._urlrequest.urlopen", return_value=FakeResponse()):
+            interpreter = Interpreter(output_function=output.append)
+            interpreter.interpret(parse(
+                'import std.net.http\n'
+                'response := http.get("https://example.test/hello")\n'
+                'io.print(response.status)\n'
+                'io.print(response.ok)\n'
+                'io.print(response.body)'
+            ))
+        self.assertEqual(output, ["200", "true", "hello from HTTP"])
+
     def test_local_source_module_import(self):
         import tempfile
         from pathlib import Path
