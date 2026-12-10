@@ -58,6 +58,35 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(len(statement.elif_branches), 1)
         self.assertIsNotNone(statement.alternate)
 
+
+    def test_object_literal(self):
+        obj = parse('const user = { id: 1, name: "bob" }').body[0].initializer
+        self.assertIsInstance(obj, ast.ObjectLiteral)
+        self.assertEqual([name for name, _ in obj.fields], ["id", "name"])
+        self.assertEqual(obj.fields[0][1].value, 1)
+
+    def test_object_fields_without_commas(self):
+        obj = parse('const user = { id: 1\\n name: "bob" }').body[0].initializer
+        self.assertIsInstance(obj, ast.ObjectLiteral)
+        self.assertEqual(len(obj.fields), 2)
+
+    def test_collection_of_objects(self):
+        source = """
+const users = {
+    { id: 1, name: "bob" },
+    { id: 2, name: "alex" }
+}
+"""
+        collection = parse(source).body[0].initializer
+        self.assertIsInstance(collection, ast.CollectionLiteral)
+        self.assertEqual(len(collection.elements), 2)
+        self.assertIsInstance(collection.elements[0], ast.ObjectLiteral)
+
+    def test_collection_without_element_commas(self):
+        collection = parse('const users = { { id: 1 }\\n { id: 2 } }').body[0].initializer
+        self.assertIsInstance(collection, ast.CollectionLiteral)
+        self.assertEqual(len(collection.elements), 2)
+
     def test_unexpected_token(self):
         with self.assertRaises(ParserError):
             parse("let = 3")
