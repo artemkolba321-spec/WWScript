@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 VERSION = "0.1.0"
-PROJECT_ID_PATTERN = r"[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z][A-Za-z0-9-]*)+"
+PROJECT_ID_PATTERN = r"[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z][A-Za-z0-9-]*)+"
 
 
 def _project_files(project_name: str, project_id: str) -> dict[str, str]:
