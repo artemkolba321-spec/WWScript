@@ -23,8 +23,9 @@ reporting.
 - `Input Error`: an input operation failed.
 - `Keyboard Error`: execution was interrupted by a keyboard operation.
 - `EOF Error`: input ended before the program had received what it expected.
+- `Backend Error`: an internal WWScript interpreter component failed. This is uncommon and normally indicates a defect or incompatible change in the interpreter itself, not an error in the user's WWScript program.
 
-Backend implementation failures are not part of the public language diagnostic catalogue.
+Backend errors remain part of the diagnostic system, but are primarily useful to WWScript developers and maintainers. Ordinary language users should rarely encounter them.
 
 ## Syntax errors
 
@@ -72,3 +73,16 @@ Reference: [WWScript EOF diagnostics](#eof-errors).
 The bundled index provides immediate guidance without a network connection. Each report also
 prints a stable documentation URL. A future online lookup can add search results from external
 documentation, but must remain optional and must not block local diagnostics.
+
+## Backend errors
+
+A `Backend Error` means an internal part of the WWScript interpreter failed while starting
+or executing a program. It is distinct from a `Runtime Error`, which describes a failure
+caused by the program being interpreted.
+
+This category is expected to be rare. If it occurs, preserve the complete traceback and
+diagnostic code, note the WWScript version, and report a minimal reproduction to the
+interpreter maintainers. The message should not imply that the user's source code is
+necessarily at fault.
+
+Reference: [WWScript backend diagnostics](#backend-errors).
