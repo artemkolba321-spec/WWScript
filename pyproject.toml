@@ -16,6 +16,7 @@ keywords = ["wwscript", "programming-language", "interpreter"]
 
 [project.scripts]
 wws = "src.cli:main"
+wwp = "src.wwp_cli:main"
 
 [tool.setuptools]
 packages = ["src"]
