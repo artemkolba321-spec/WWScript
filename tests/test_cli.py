@@ -64,6 +64,21 @@ class CLITests(unittest.TestCase):
             self.assertEqual(result, 0)
             self.assertIn("Hello from WWScript", output.getvalue())
 
+    def test_run_discards_partial_output_when_runtime_error_occurs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = (
+                'io.print("this must not appear")\n'
+                'missingName'
+            )
+            path = self.make_source(directory, "runtime_error.wws", source)
+            output = io.StringIO()
+            errors = io.StringIO()
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                result = run_file(path)
+            self.assertEqual(result, 1)
+            self.assertEqual(output.getvalue(), "")
+            self.assertIn("[Runtime Error] WWS-RUN-001", errors.getvalue())
+
     def test_run_reports_unexpected_token_as_syntax_error(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.make_source(
