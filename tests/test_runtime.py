@@ -82,6 +82,47 @@ class RuntimeTests(unittest.TestCase):
         )
         self.assertEqual(output, ["Hello Ada"])
 
+    def test_regex_extension_module(self):
+        _, output = self.run_source(
+            'import std.ext.rexexp\n'
+            'io.print(rexexp.match("^WW", "WWScript"))\n'
+            'io.print(rexexp.replace("[0-9]+", "X", "ID-123"))\n'
+            'io.print(rexexp.findall("[A-Z]+", "WWScript SQL"))'
+        )
+        self.assertEqual(output, ["True", "ID-X", "['WW', 'SQL']"])
+
+    def test_standalone_sqlite_module(self):
+        _, output = self.run_source(
+            'import sqlite3\n'
+            'db := sqlite3.connect(":memory:")\n'
+            'db.execute("CREATE TABLE users (id INTEGER, name TEXT)")\n'
+            'db.execute("INSERT INTO users VALUES (?, ?)", {1, "Ada"})\n'
+            'user := db.execute("SELECT id, name FROM users").fetchone()\n'
+            'io.print(user.id)\n'
+            'io.print(user.name)\n'
+            'db.close()'
+        )
+        self.assertEqual(output, ["1", "Ada"])
+
+    def test_local_source_module_import(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "greeting.wws").write_text(
+                'fn hello() { "hello from module" }',
+                encoding="utf-8",
+            )
+            output = []
+            interpreter = Interpreter(
+                output_function=output.append,
+                module_paths=[directory],
+            )
+            interpreter.interpret(parse(
+                'import greeting\nio.print(greeting.hello())'
+            ))
+        self.assertEqual(output, ["hello from module"])
+
     def test_except_without_error_parameter(self):
         _, output = self.run_source(
             'const values = {1}\n'
