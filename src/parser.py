@@ -8,7 +8,6 @@ class ParserError(Exception):
     """Raised when a token sequence does not match the supported grammar."""
 
 
-# Operators are grouped by precedence, from low to high.
 _PRECEDENCE = {
     "||": 1,
     "&&": 2,
@@ -79,15 +78,13 @@ class Parser:
             return self._if_statement()
         if self._at("{"):
             return self._block()
-        expression = self._expression()
-        return ast.ExpressionStatement(expression)
+        return ast.ExpressionStatement(self._expression())
 
     def _variable_declaration(self):
         kind = self._advance().value
         name = self._expect_kind("IDENTIFIER", "variable name").value
         self._expect("=")
-        initializer = self._expression()
-        return ast.VariableDeclaration(kind, name, initializer)
+        return ast.VariableDeclaration(kind, name, self._expression())
 
     def _function_declaration(self, is_async=False):
         self._expect("fn")
@@ -102,8 +99,7 @@ class Parser:
                 if not self._match(","):
                     break
         self._expect(")")
-        body = self._block()
-        return ast.FunctionDeclaration(name, parameters, body, is_async)
+        return ast.FunctionDeclaration(name, parameters, self._block(), is_async)
 
     def _block(self):
         self._expect("{")
@@ -149,15 +145,24 @@ class Parser:
 
     def _postfix(self):
         expression = self._primary()
-        while self._match("("):
-            arguments = []
-            if not self._at(")"):
-                while True:
-                    arguments.append(self._expression())
-                    if not self._match(","):
-                        break
-            self._expect(")")
-            expression = ast.CallExpression(expression, arguments)
+        while True:
+            if self._match("."):
+                property_name = self._expect_kind(
+                    "IDENTIFIER", "member name"
+                ).value
+                expression = ast.MemberExpression(expression, property_name)
+                continue
+            if self._match("("):
+                arguments = []
+                if not self._at(")"):
+                    while True:
+                        arguments.append(self._expression())
+                        if not self._match(","):
+                            break
+                self._expect(")")
+                expression = ast.CallExpression(expression, arguments)
+                continue
+            break
         return expression
 
     def _primary(self):
