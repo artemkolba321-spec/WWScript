@@ -57,6 +57,8 @@ class UserFunction:
         self.interpreter = interpreter
 
     def __call__(self, *arguments):
+        if self.declaration.is_async:
+            raise WWSRuntimeError("async functions are not supported by this runtime yet")
         params = self.declaration.parameters
         if len(arguments) != len(params):
             raise WWSRuntimeError(
@@ -284,7 +286,12 @@ class Interpreter:
             return None
 
         if isinstance(node, ast.ExpressionStatement):
-            return self._evaluate(node.expression)
+            result = self._evaluate(node.expression)
+            if isinstance(result, _ChainResult) and result.error is not None:
+                raise WWSRuntimeError(
+                    f"Unhandled callback error: {result.error}"
+                ) from result.error
+            return result
 
         raise WWSRuntimeError(
             f"Unsupported statement: {type(node).__name__}"
