@@ -182,9 +182,13 @@ class Parser:
         expression = self._primary()
         while True:
             if self._match("."):
-                property_name = self._expect_kind(
-                    "IDENTIFIER", "member name"
-                ).value
+                member = self._current()
+                if member.kind not in ("IDENTIFIER", "KEYWORD"):
+                    raise ParserError(
+                        f"Expected member name, got {member.value!r} "
+                        f"at {member.line}:{member.column}"
+                    )
+                property_name = self._advance().value
                 expression = ast.MemberExpression(expression, property_name)
                 continue
             if self._match("("):
