@@ -20,6 +20,13 @@ class ParserTests(unittest.TestCase):
         self.assertIsInstance(call, ast.CallExpression)
         self.assertEqual(call.arguments[0].value, 40)
 
+    def test_member_call(self):
+        tree = parse('io.print("hello")')
+        call = tree.body[0].expression
+        self.assertIsInstance(call, ast.CallExpression)
+        self.assertIsInstance(call.callee, ast.MemberExpression)
+        self.assertEqual(call.callee.property, "print")
+
     def test_function(self):
         tree = parse("fn greet(name) { io.print(name) }")
         function = tree.body[0]
