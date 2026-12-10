@@ -116,7 +116,7 @@ def init_project(
         )
         return 1
 
-    resolved_id = project_id or f"com.example.{project_name}"
+    resolved_id = project_id or f"com.example.{project_name.replace('_', '-')}"
     if not re.fullmatch(PROJECT_ID_PATTERN, resolved_id):
         print(
             "wwp: project ID must use reverse-DNS notation, "
