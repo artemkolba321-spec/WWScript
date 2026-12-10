@@ -474,7 +474,13 @@ class Interpreter:
                             entry = match.group(1)
                     except OSError:
                         pass
-                candidates.insert(0, package_root / entry)
+                entry_candidate = (package_root / entry).resolve()
+                package_resolved = package_root.resolve()
+                if (
+                    entry_candidate != package_resolved
+                    and package_resolved in entry_candidate.parents
+                ):
+                    candidates.insert(0, entry_candidate)
         for candidate in candidates:
             try:
                 resolved = candidate.resolve()
