@@ -116,3 +116,10 @@ class ClassDeclaration:
     """A class declaration containing a block of members and methods."""
     name: str
     body: BlockStatement
+
+
+@dataclass
+class NewExpression:
+    """Explicit object construction, e.g. new Ecom or new Ecom()."""
+    callee: Any
+    arguments: list[Any] = field(default_factory=list)
