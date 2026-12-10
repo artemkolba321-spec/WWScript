@@ -130,11 +130,17 @@ WWScript imports built-in, standard-library, and project modules:
 ```wws
 import sqlite3
 import std.ext.rexexp
+import std.ext.json
+import std.fs
+import std.net.http
 import std.{io, math}
 ```
 
 - `sqlite3` is a standalone built-in module and does not use the `std` namespace.
-- `rexexp` is provided by the standard extension namespace as `std.ext.rexexp`.
+- `rexexp` is available as `std.ext.rexexp`.
+- `json` is available as `std.ext.json`.
+- Filesystem utilities are available as `std.fs`.
+- HTTP requests are available as `std.net.http`.
 - Project and WWPode packages can be imported by package name. Their entry file is
   `main.wws` by default, or the `entry` value in the package's `project.toml`.
 
@@ -143,6 +149,15 @@ SQLite connections support `execute`, `executemany`, `executescript`, `commit`,
 `rowcount`, and `lastrowid`. Rows are exposed as objects with named fields.
 
 The `rexexp` module provides `match`, `search`, `findall`, `replace`, and `split`.
+The JSON module provides `parse` and `stringify`. The filesystem module provides
+`readFile`, `writeFile`, `appendFile`, `exists`, `isFile`, `isDir`, `mkdir`,
+`listDir`, `remove`, `copy`, `move`, and `join`. The HTTP module provides
+`request`, `get`, `post`, `put`, `patch`, and `delete`; responses expose
+`status`, `ok`, `headers`, and `body`.
+
+WWC conventions and diagnostics are documented in [WWC.md](WWC.md). String
+concatenation where a value is inserted into text triggers a non-fatal `WWC.001`
+warning; use reference interpolation such as `^(userName)` instead.
 
 Named module declarations use `mod`:
 
