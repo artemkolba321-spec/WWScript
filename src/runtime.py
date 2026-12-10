@@ -153,6 +153,8 @@ class _ChainResult:
 
 
 class _IOModule:
+    __wws_members__ = {"print", "read"}
+
     def __init__(self, interpreter):
         self.interpreter = interpreter
 
@@ -166,6 +168,8 @@ class _IOModule:
 
 
 class _MathModule:
+    __wws_members__ = {"round", "ceil", "floor", "taimstamptz"}
+
     @staticmethod
     def round(value):
         return round(value)
