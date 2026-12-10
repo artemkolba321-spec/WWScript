@@ -58,6 +58,17 @@ class RuntimeTests(unittest.TestCase):
         )
         self.assertEqual(output, ["hello"])
 
+    def test_math_module_functions(self):
+        _, output = self.run_source(
+            'import std.math\\n'
+            'io.print(math.round(2.6))\\n'
+            'io.print(math.ceil(2.1))\\n'
+            'io.print(math.floor(2.9))\\n'
+            'io.print(math.taimstamptz())'
+        )
+        self.assertEqual(output[:3], ["3", "3", "2"])
+        self.assertTrue(output[3].endswith("+00:00"))
+
     def test_string_interpolation(self):
         _, output = self.run_source(
             'let username = "Ada"\nio.print("Hello ^(username)")'
