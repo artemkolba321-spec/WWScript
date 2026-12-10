@@ -1,6 +1,50 @@
 # WWScript
 
-WWScript (WWS) is an evolving programming language. This repository contains its interpreter and language tests.
+WWScript (WWS) is an evolving programming language. This repository contains its interpreter, command-line interface, and language tests.
+
+## Install the CLI for development
+
+Requires Python 3.10 or newer.
+
+From the repository root:
+
+```bash
+python -m pip install -e .
+```
+
+This installs the `wws` command in editable mode, so changes to the interpreter are immediately available.
+
+## Use the CLI
+
+Run a program:
+
+```bash
+wws run main.wws
+```
+
+Short form:
+
+```bash
+wws main.wws
+```
+
+Check syntax without executing the program:
+
+```bash
+wws check main.wws
+```
+
+Show the installed version:
+
+```bash
+wws --version
+```
+
+You can also run the CLI without installing it:
+
+```bash
+python -m src.cli run main.wws
+```
 
 ## Interpreter development
 
@@ -9,8 +53,9 @@ The interpreter is being built in stages:
 1. Lexer — convert source text into tokens.
 2. Parser — convert tokens into a syntax tree.
 3. Runtime — execute the syntax tree.
+4. CLI — expose the interpreter through the `wws` command.
 
-The lexer, an initial recursive-descent parser, and the first tree-walking runtime are implemented. Language syntax is defined by the project author; keywords are not renamed or expanded without agreement.
+Language syntax is defined by the project author; keywords are not renamed or expanded without agreement.
 
 ## Current keyword list
 
@@ -42,4 +87,4 @@ This stage adds the module declaration to the syntax tree. Module loading, symbo
 
 ## Status
 
-Early development. The lexer, parser, and first tree-walking runtime are implemented. The runtime currently supports variables/constants, expressions, functions, classes and instances, if/elif/else, object and collection literals, callbacks, Array construction, basic std.io/std.math access, and simple string interpolation. Full module loading, async/await, for/case/match, return statements, complete type checking, and memory/reference management are not implemented yet.
+The lexer, initial recursive-descent parser, tree-walking runtime, and first CLI are implemented. The runtime currently supports variables/constants, expressions, functions, classes and instances, if/elif/else, object and collection literals, callbacks, Array construction, basic std.io/std.math access, and simple string interpolation. Full module loading, async/await, for/case/match, return statements, complete type checking, and memory/reference management are not implemented yet.
