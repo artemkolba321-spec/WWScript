@@ -367,6 +367,9 @@ class Parser:
                 "undefined": None,
             }
             return ast.Literal(values[token.value], token.value)
+        if token.kind == "KEYWORD" and token.value == "match":
+            self._advance()
+            return ast.Identifier(token.value)
         if token.kind in ("IDENTIFIER", "KEYWORD") and token.value == "Array":
             self._advance()
             return ast.Identifier(token.value)
