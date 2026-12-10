@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from .lexer import LexerError
+from .linter import lint
 from .parser import ParserError, parse
 from .runtime import BackendError, Interpreter, WWSRuntimeError
 
@@ -24,11 +25,22 @@ def _read_source(path_text: str) -> tuple[Path, str]:
     return path, path.read_text(encoding="utf-8")
 
 
+def _print_wwc_warnings(program, source: str) -> None:
+    for diagnostic in lint(program, source):
+        print(
+            f"{diagnostic.severity} {diagnostic.code}: {diagnostic.message}",
+            file=sys.stderr,
+        )
+
+
 def run_file(path_text: str) -> int:
     try:
         path, source = _read_source(path_text)
         program = parse(source)
-        Interpreter().interpret(program)
+        _print_wwc_warnings(program, source)
+        Interpreter(
+            module_paths=[path.parent / ".wwp" / "packages", path.parent]
+        ).interpret(program)
         return 0
     except (OSError, UnicodeError, ValueError, LexerError, ParserError,
             WWSRuntimeError, BackendError) as error:
@@ -39,7 +51,8 @@ def run_file(path_text: str) -> int:
 def check_file(path_text: str) -> int:
     try:
         path, source = _read_source(path_text)
-        parse(source)
+        program = parse(source)
+        _print_wwc_warnings(program, source)
         print(f"Syntax OK: {path}")
         return 0
     except (OSError, UnicodeError, ValueError, LexerError, ParserError) as error:

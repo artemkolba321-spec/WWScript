@@ -64,22 +64,35 @@ python -m src.cli run main.wws
 
 ## WWPode CLI
 
-WWPode provides the `wwp` project and package-management command.
+WWPode provides project scaffolding and dependency management through the `wwp` command.
 
-After installing the project in editable mode, create a project with:
+Create a project:
 
 ```bash
 wwp init my-project
 ```
 
-Preview the files that would be created without changing the filesystem:
+Add a local package or a Git-hosted package:
 
 ```bash
-wwp init my-project --dry-run
+wwp add my-library --path ../my-library
+wwp add my-library --git https://github.com/example/my-library.git --ref main
 ```
 
-The initial project contains `project.toml`, `main.wws`, `README.md`, and `.gitignore`.
-Package installation and dependency management commands will be added in later stages.
+Manage dependencies:
+
+```bash
+wwp install
+wwp update
+wwp update my-library
+wwp list
+wwp remove my-library
+```
+
+Project metadata is stored in `project.toml`. Installed dependencies are placed in
+`.wwp/packages/`, and `wwp.lock` records the resolved package sources and Git commits.
+WWPode currently supports local directory and Git dependencies. A public package registry
+and package search are not configured yet.
 
 ## Visual Studio Code
 
@@ -110,9 +123,43 @@ From the repository root:
 python -m unittest discover -s tests -v
 ```
 
-## Module syntax
+## Modules
 
-Named module declarations are parsed with `mod`:
+WWScript imports built-in, standard-library, and project modules:
+
+```wws
+import sqlite3
+import std.ext.rexexp
+import std.ext.json
+import std.fs
+import std.net.http
+import std.{io, math}
+```
+
+- `sqlite3` is a standalone built-in module and does not use the `std` namespace.
+- `rexexp` is available as `std.ext.rexexp`.
+- `json` is available as `std.ext.json`.
+- Filesystem utilities are available as `std.fs`.
+- HTTP requests are available as `std.net.http`.
+- Project and WWPode packages can be imported by package name. Their entry file is
+  `main.wws` by default, or the `entry` value in the package's `project.toml`.
+
+SQLite connections support `execute`, `executemany`, `executescript`, `commit`,
+`rollback`, `cursor`, and `close`. Query cursors support `fetchone`, `fetchall`,
+`rowcount`, and `lastrowid`. Rows are exposed as objects with named fields.
+
+The `rexexp` module provides `match`, `search`, `findall`, `replace`, and `split`.
+The JSON module provides `parse` and `stringify`. The filesystem module provides
+`readFile`, `writeFile`, `appendFile`, `exists`, `isFile`, `isDir`, `mkdir`,
+`listDir`, `remove`, `copy`, `move`, and `join`. The HTTP module provides
+`request`, `get`, `post`, `put`, `patch`, and `delete`; responses expose
+`status`, `ok`, `headers`, and `body`.
+
+WWC conventions and diagnostics are documented in [WWC.md](WWC.md). String
+concatenation where a value is inserted into text triggers a non-fatal `WWC.001`
+warning; use reference interpolation such as `^(userName)` instead.
+
+Named module declarations use `mod`:
 
 ```wws
 mod math {
@@ -122,8 +169,22 @@ mod math {
 }
 ```
 
-This stage adds the module declaration to the syntax tree. Module loading, symbol scopes, and execution are not implemented yet.
+## WWC
+
+The WWC code-writing conventions are documented in [WWC.md](WWC.md). WWC is a
+language style and coding-rules document, not a command-line executable.
 
 ## Status
 
-The lexer, initial recursive-descent parser, tree-walking runtime, and first CLI are implemented. The runtime currently supports variables/constants, expressions, functions, classes and instances, if/elif/else, object and collection literals, callbacks, Array construction, basic std.io/std.math access, and simple string interpolation. Full module loading, async/await, for/case/match, return statements, complete type checking, and memory/reference management are not implemented yet.
+The lexer, parser, tree-walking runtime, standard modules, native SQLite and regular
+expression modules, local source-module loading, CLI, and initial WWPode package
+management are implemented. WWPode supports local and Git package dependencies,
+a project manifest, installation, updates, removal, listing, and a lockfile.
+
+The public package registry/search workflow, full async execution, `for`, `case`,
+`match`, return statements, complete type checking, and memory/reference management
+remain future work. The exact language keyword list remains:
+
+```text
+import class fn const let mod for case match new if elif else Array async await
+```

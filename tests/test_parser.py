@@ -50,6 +50,12 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(call.callee.name, "Array")
         self.assertEqual(call.arguments[0].name, "user")
 
+    def test_boolean_and_null_literals(self):
+        values = parse("const yes = true\nconst no = false\nconst empty = null").body
+        self.assertTrue(values[0].initializer.value)
+        self.assertFalse(values[1].initializer.value)
+        self.assertIsNone(values[2].initializer.value)
+
     def test_short_variable_declaration_with_new(self):
         declaration = parse("shop := new Ecom").body[0]
         self.assertIsInstance(declaration, ast.VariableDeclaration)

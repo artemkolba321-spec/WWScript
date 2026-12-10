@@ -67,11 +67,11 @@ class RuntimeTests(unittest.TestCase):
 
     def test_math_module_functions(self):
         _, output = self.run_source(
-            'import std.math\\n'
-            'io.print(math.round(2.6))\\n'
-            'io.print(math.ceil(2.1))\\n'
-            'io.print(math.floor(2.9))\\n'
-            'io.print(math.taimstamptz())'
+            "import std.math\n"
+            "io.print(math.round(2.6))\n"
+            "io.print(math.ceil(2.1))\n"
+            "io.print(math.floor(2.9))\n"
+            "io.print(math.taimstamptz())"
         )
         self.assertEqual(output[:3], ["3", "3", "2"])
         self.assertTrue(output[3].endswith("+00:00"))
@@ -81,6 +81,106 @@ class RuntimeTests(unittest.TestCase):
             'let username = "Ada"\nio.print("Hello ^(username)")'
         )
         self.assertEqual(output, ["Hello Ada"])
+
+    def test_regex_extension_module(self):
+        _, output = self.run_source(
+            'import std.ext.rexexp\n'
+            'io.print(rexexp.match("^WW", "WWScript"))\n'
+            'io.print(rexexp.replace("[0-9]+", "X", "ID-123"))\n'
+            'io.print(rexexp.findall("[A-Z]+", "WW SQL"))'
+        )
+        self.assertEqual(output, ["true", "ID-X", "[WW, SQL]"])
+
+    def test_standalone_sqlite_module(self):
+        _, output = self.run_source(
+            'import sqlite3\n'
+            'db := sqlite3.connect(":memory:")\n'
+            'db.execute("CREATE TABLE users (id INTEGER, name TEXT)")\n'
+            'db.execute("INSERT INTO users VALUES (?, ?)", {1, "Ada"})\n'
+            'user := db.execute("SELECT id, name FROM users").fetchone()\n'
+            'io.print(user.id)\n'
+            'io.print(user.name)\n'
+            'db.close()'
+        )
+        self.assertEqual(output, ["1", "Ada"])
+
+
+    def test_json_extension_module(self):
+        _, output = self.run_source(
+            'import std.ext.json\n'
+            "value := json.parse('{\"name\":\"Ada\",\"active\":true}')\n"
+            'io.print(value.name)\n'
+            'io.print(json.stringify(value))'
+        )
+        self.assertEqual(
+            output,
+            ["Ada", '{"name": "Ada", "active": true}'],
+        )
+
+    def test_filesystem_module(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            file_path = Path(directory, "notes.txt")
+            source = (
+                'import std.fs\n'
+                f'fs.writeFile("{file_path.as_posix()}", "hello")\n'
+                f'fs.appendFile("{file_path.as_posix()}", " WWScript")\n'
+                f'io.print(fs.readFile("{file_path.as_posix()}"))\n'
+                f'io.print(fs.isFile("{file_path.as_posix()}"))\n'
+                f'fs.remove("{file_path.as_posix()}")'
+            )
+            _, output = self.run_source(source)
+        self.assertEqual(output, ["hello WWScript", "true"])
+        self.assertFalse(file_path.exists())
+
+    def test_http_module_get(self):
+        from unittest.mock import patch
+
+        class FakeResponse:
+            status = 200
+            headers = {"Content-Type": "text/plain; charset=utf-8"}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *arguments):
+                return False
+
+            def read(self):
+                return b"hello from HTTP"
+
+        output = []
+        with patch("src.runtime._urlrequest.urlopen", return_value=FakeResponse()):
+            interpreter = Interpreter(output_function=output.append)
+            interpreter.interpret(parse(
+                'import std.net.http\n'
+                'response := http.get("https://example.test/hello")\n'
+                'io.print(response.status)\n'
+                'io.print(response.ok)\n'
+                'io.print(response.body)'
+            ))
+        self.assertEqual(output, ["200", "true", "hello from HTTP"])
+
+    def test_local_source_module_import(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "greeting.wws").write_text(
+                'fn hello() { "hello from module" }',
+                encoding="utf-8",
+            )
+            output = []
+            interpreter = Interpreter(
+                output_function=output.append,
+                module_paths=[directory],
+            )
+            interpreter.interpret(parse(
+                'import greeting\nio.print(greeting.hello())'
+            ))
+        self.assertEqual(output, ["hello from module"])
 
     def test_except_without_error_parameter(self):
         _, output = self.run_source(

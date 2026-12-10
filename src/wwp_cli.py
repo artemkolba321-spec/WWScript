@@ -1,14 +1,24 @@
-"""Command-line interface for WWPode."""
+"""Command-line interface for WWPode project and package management."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.1.0"
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
+
+
+VERSION = "0.2.0"
 PROJECT_ID_PATTERN = r"[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z][A-Za-z0-9-]*)+"
+PACKAGE_NAME_PATTERN = r"[A-Za-z0-9][A-Za-z0-9_-]*"
 
 
 def _project_files(project_name: str, project_id: str) -> dict[str, str]:
@@ -23,20 +33,72 @@ def _project_files(project_name: str, project_id: str) -> dict[str, str]:
             "[dependencies]\n"
         ),
         "main.wws": (
-            'import std.{io}\n'
-            '\n'
+            "import std.{io}\n"
+            "\n"
             'io.print("Hello from WWScript!")\n'
         ),
         "README.md": (
             f"# {project_name}\n\n"
             "A WWScript project managed with WWPode.\n\n"
-            "Run the project with:\n\n"
-            "```bash\n"
-            "wws run main.wws\n"
-            "```\n"
+            "Run the project with: wws run main.wws\n"
         ),
-        ".gitignore": "__pycache__/\n*.py[cod]\n.venv/\n",
+        ".gitignore": "__pycache__/\n*.py[cod]\n.venv/\n.wwp/\n",
     }
+
+
+def _toml_value(value):
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(_toml_value(item) for item in value) + "]"
+    raise ValueError(f"Unsupported TOML value: {type(value).__name__}")
+
+
+def _serialize_manifest(manifest: dict) -> str:
+    project = manifest.get("project")
+    dependencies = manifest.get("dependencies", {})
+    if not isinstance(project, dict) or not isinstance(dependencies, dict):
+        raise ValueError("project.toml must contain [project] and [dependencies] tables")
+
+    lines = ["[project]"]
+    for key, value in project.items():
+        lines.append(f"{key} = {_toml_value(value)}")
+
+    lines.extend(["", "[dependencies]"])
+    for name in sorted(dependencies):
+        spec = dependencies[name]
+        if isinstance(spec, dict):
+            fields = [
+                f"{key} = {_toml_value(value)}"
+                for key, value in spec.items()
+            ]
+            rendered = "{ " + ", ".join(fields) + " }"
+        else:
+            rendered = _toml_value(spec)
+        lines.append(f"{name} = {rendered}")
+    return "\n".join(lines) + "\n"
+
+
+def _read_manifest(project_dir: Path) -> dict:
+    manifest_path = project_dir / "project.toml"
+    if not manifest_path.is_file():
+        raise FileNotFoundError(
+            f"project.toml not found in {project_dir}. Run 'wwp init' first."
+        )
+    try:
+        return tomllib.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
+        raise ValueError(f"Cannot read project.toml: {error}") from error
+
+
+def _write_manifest(project_dir: Path, manifest: dict):
+    (project_dir / "project.toml").write_text(
+        _serialize_manifest(manifest), encoding="utf-8"
+    )
 
 
 def init_project(
@@ -46,7 +108,7 @@ def init_project(
 ) -> int:
     target = Path(name).expanduser() if name else Path.cwd()
     project_name = target.name
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", project_name):
+    if not re.fullmatch(PACKAGE_NAME_PATTERN, project_name):
         print(
             "wwp: project name may contain only letters, numbers, '-' and '_' "
             "and must start with a letter or number",
@@ -54,7 +116,7 @@ def init_project(
         )
         return 1
 
-    resolved_id = project_id or f"com.example.{project_name}"
+    resolved_id = project_id or f"com.example.{project_name.replace('_', '-')}"
     if not re.fullmatch(PROJECT_ID_PATTERN, resolved_id):
         print(
             "wwp: project ID must use reverse-DNS notation, "
@@ -99,29 +161,291 @@ def init_project(
     return 0
 
 
+def _load_lock(project_dir: Path) -> dict:
+    lock_path = project_dir / "wwp.lock"
+    if not lock_path.is_file():
+        return {"lock_version": 1, "packages": {}}
+    try:
+        lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise ValueError(f"Cannot read wwp.lock: {error}") from error
+    if not isinstance(lock, dict) or not isinstance(lock.get("packages", {}), dict):
+        raise ValueError("wwp.lock has an invalid structure")
+    lock.setdefault("lock_version", 1)
+    lock.setdefault("packages", {})
+    return lock
+
+
+def _save_lock(project_dir: Path, lock: dict):
+    (project_dir / "wwp.lock").write_text(
+        json.dumps(lock, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _safe_package_target(packages_dir: Path, name: str) -> Path:
+    if not re.fullmatch(PACKAGE_NAME_PATTERN, name):
+        raise ValueError(f"Invalid package name: {name!r}")
+    root = packages_dir.resolve()
+    target = (root / name).resolve()
+    if target.parent != root:
+        raise ValueError("Package path escapes the WWPode packages directory")
+    return target
+
+
+def _copy_local_package(source: Path, destination: Path):
+    if not source.is_dir():
+        raise FileNotFoundError(f"Local package directory not found: {source}")
+    if not ((source / "project.toml").is_file() or (source / "main.wws").is_file()):
+        raise ValueError(
+            f"{source} is not a WWScript package (project.toml or main.wws missing)"
+        )
+    shutil.copytree(
+        source,
+        destination,
+        ignore=shutil.ignore_patterns(
+            ".git", ".wwp", ".venv", "__pycache__", "*.pyc"
+        ),
+    )
+
+
+def _run_git(arguments: list[str], cwd: Path | None = None):
+    try:
+        result = subprocess.run(
+            ["git", *arguments],
+            cwd=str(cwd) if cwd else None,
+            check=True,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    except FileNotFoundError as error:
+        raise RuntimeError("Git is required to install git-based packages") from error
+    except subprocess.CalledProcessError as error:
+        details = error.stderr.strip() or error.stdout.strip()
+        raise RuntimeError(f"Git command failed: {details}") from error
+    return result.stdout.strip()
+
+
+def _install_one(
+    project_dir: Path,
+    packages_dir: Path,
+    name: str,
+    spec: dict,
+    previous_lock: dict | None,
+    update: bool,
+) -> dict:
+    destination = _safe_package_target(packages_dir, name)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.exists():
+        if destination.is_symlink() or not destination.is_dir():
+            raise ValueError(f"Refusing to replace non-directory package target: {destination}")
+        shutil.rmtree(destination)
+
+    if "path" in spec:
+        source = Path(spec["path"]).expanduser()
+        if not source.is_absolute():
+            source = (project_dir / source).resolve()
+        source = source.resolve()
+        if (
+            source == project_dir.resolve()
+            or project_dir.resolve() in source.parents
+            or source in project_dir.resolve().parents
+        ):
+            raise ValueError("A local dependency cannot contain or point inside the consuming project")
+        _copy_local_package(source, destination)
+        return {"type": "path", "path": str(spec["path"]), "resolved": str(source)}
+
+    if "git" in spec:
+        url = str(spec["git"])
+        if not (url.startswith("https://") or url.startswith("ssh://") or url.startswith("git@")):
+            raise ValueError("Git package URL must use https://, ssh://, or git@")
+        ref = spec.get("ref")
+        clone_args = ["clone", "--depth", "1"]
+        if ref:
+            clone_args.extend(["--branch", str(ref)])
+        clone_args.extend([url, str(destination)])
+        _run_git(clone_args)
+
+        locked_commit = None
+        if previous_lock and not update:
+            locked_commit = previous_lock.get("commit")
+        if locked_commit:
+            _run_git(["fetch", "--depth", "1", "origin", str(locked_commit)], cwd=destination)
+            _run_git(["checkout", "--detach", str(locked_commit)], cwd=destination)
+
+        commit = _run_git(["rev-parse", "HEAD"], cwd=destination)
+        if not ((destination / "project.toml").is_file() or (destination / "main.wws").is_file()):
+            raise ValueError(f"Git repository {url} does not contain a WWScript package")
+        return {
+            "type": "git",
+            "url": url,
+            "ref": str(ref) if ref else None,
+            "commit": commit,
+        }
+
+    raise ValueError(
+        f"Dependency {name!r} must declare either 'path' or 'git' in project.toml"
+    )
+
+
+def install_dependencies(
+    project_dir: Path | None = None,
+    update: bool = False,
+    only: str | None = None,
+) -> int:
+    project_dir = (project_dir or Path.cwd()).expanduser().resolve()
+    try:
+        manifest = _read_manifest(project_dir)
+        dependencies = manifest.get("dependencies", {})
+        if not isinstance(dependencies, dict):
+            raise ValueError("[dependencies] must be a TOML table")
+        if only is not None and only not in dependencies:
+            raise ValueError(f"Dependency {only!r} is not declared")
+        lock = _load_lock(project_dir)
+        previous_packages = lock.get("packages", {})
+        packages_dir = project_dir / ".wwp" / "packages"
+        packages_dir.mkdir(parents=True, exist_ok=True)
+
+        installed = {} if only is None else dict(previous_packages)
+        selected = dependencies.items() if only is None else [(only, dependencies[only])]
+        for name, spec in selected:
+            if not isinstance(spec, dict):
+                raise ValueError(
+                    f"Dependency {name!r} must use a {{ path = ... }} or {{ git = ... }} source"
+                )
+            print(f"wwp: installing {name}...")
+            previous = previous_packages.get(name)
+            installed[name] = _install_one(
+                project_dir, packages_dir, name, spec, previous, update
+            )
+        lock["packages"] = installed
+        _save_lock(project_dir, lock)
+        print(f"wwp: installed {len(installed)} package(s)")
+        return 0
+    except (OSError, ValueError, RuntimeError) as error:
+        print(f"wwp: {error}", file=sys.stderr)
+        return 1
+
+
+def add_dependency(
+    name: str,
+    path: str | None = None,
+    git: str | None = None,
+    ref: str | None = None,
+    project_dir: Path | None = None,
+) -> int:
+    project_dir = (project_dir or Path.cwd()).expanduser().resolve()
+    if not re.fullmatch(PACKAGE_NAME_PATTERN, name):
+        print(f"wwp: invalid package name {name!r}", file=sys.stderr)
+        return 1
+    if bool(path) == bool(git):
+        print("wwp: specify exactly one of --path or --git", file=sys.stderr)
+        return 1
+    if ref and not git:
+        print("wwp: --ref can only be used with --git", file=sys.stderr)
+        return 1
+
+    try:
+        manifest = _read_manifest(project_dir)
+        dependencies = manifest.setdefault("dependencies", {})
+        if name in dependencies:
+            raise ValueError(f"Dependency {name!r} already exists")
+        if path:
+            source = Path(path).expanduser()
+            if not source.is_absolute():
+                source = (project_dir / source).resolve()
+            if not source.is_dir():
+                raise FileNotFoundError(f"Local package directory not found: {source}")
+            spec = {"path": Path(path).as_posix()}
+        else:
+            spec = {"git": git}
+            if ref:
+                spec["ref"] = ref
+        dependencies[name] = spec
+        _write_manifest(project_dir, manifest)
+        print(f"wwp: added dependency {name}")
+        return install_dependencies(project_dir)
+    except (OSError, ValueError) as error:
+        print(f"wwp: {error}", file=sys.stderr)
+        return 1
+
+
+def remove_dependency(name: str, project_dir: Path | None = None) -> int:
+    project_dir = (project_dir or Path.cwd()).expanduser().resolve()
+    try:
+        manifest = _read_manifest(project_dir)
+        dependencies = manifest.setdefault("dependencies", {})
+        if name not in dependencies:
+            raise ValueError(f"Dependency {name!r} is not declared")
+        del dependencies[name]
+        _write_manifest(project_dir, manifest)
+
+        packages_dir = project_dir / ".wwp" / "packages"
+        target = _safe_package_target(packages_dir, name)
+        if target.exists():
+            if target.is_symlink() or not target.is_dir():
+                raise ValueError(f"Refusing to remove unexpected package target: {target}")
+            shutil.rmtree(target)
+        lock = _load_lock(project_dir)
+        lock.get("packages", {}).pop(name, None)
+        _save_lock(project_dir, lock)
+        print(f"wwp: removed dependency {name}")
+        return 0
+    except (OSError, ValueError) as error:
+        print(f"wwp: {error}", file=sys.stderr)
+        return 1
+
+
+def list_dependencies(project_dir: Path | None = None) -> int:
+    project_dir = (project_dir or Path.cwd()).expanduser().resolve()
+    try:
+        manifest = _read_manifest(project_dir)
+        dependencies = manifest.get("dependencies", {})
+        if not dependencies:
+            print("No dependencies declared.")
+            return 0
+        lock = _load_lock(project_dir)
+        installed = lock.get("packages", {})
+        for name, spec in sorted(dependencies.items()):
+            if isinstance(spec, dict):
+                source = spec.get("path") or spec.get("git") or "unknown source"
+            else:
+                source = str(spec)
+            status = "installed" if name in installed else "not installed"
+            print(f"{name}  {source}  ({status})")
+        return 0
+    except (OSError, ValueError) as error:
+        print(f"wwp: {error}", file=sys.stderr)
+        return 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="wwp",
-        description="WWPode package and project manager",
+        description="WWPode project and package manager",
     )
-    parser.add_argument(
-        "--version",
-        action="version",
-        version=f"WWPode {VERSION}",
-    )
+    parser.add_argument("--version", action="version", version=f"WWPode {VERSION}")
     commands = parser.add_subparsers(dest="command")
+
     init_command = commands.add_parser("init", help="create a WWScript project")
     init_command.add_argument("name", nargs="?", help="new project directory/name")
-    init_command.add_argument(
-        "--id",
-        dest="project_id",
-        help="project ID in reverse-DNS notation",
-    )
-    init_command.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="show what would be created without changing the filesystem",
-    )
+    init_command.add_argument("--id", dest="project_id", help="project ID in reverse-DNS notation")
+    init_command.add_argument("--dry-run", action="store_true", help="preview without creating files")
+
+    add_command = commands.add_parser("add", help="add and install a package dependency")
+    add_command.add_argument("name", help="dependency name used by import")
+    source = add_command.add_mutually_exclusive_group(required=True)
+    source.add_argument("--path", help="local package directory")
+    source.add_argument("--git", help="Git repository URL")
+    add_command.add_argument("--ref", help="Git branch or tag")
+
+    remove_command = commands.add_parser("remove", help="remove a package dependency")
+    remove_command.add_argument("name")
+    commands.add_parser("install", help="install dependencies from project.toml and wwp.lock")
+    update_command = commands.add_parser("update", help="update dependencies to their selected refs")
+    update_command.add_argument("name", nargs="?", help="optional dependency name")
+    commands.add_parser("list", help="list declared and installed dependencies")
     return parser
 
 
@@ -130,6 +454,24 @@ def main(argv: list[str] | None = None) -> int:
     options = parser.parse_args(argv)
     if options.command == "init":
         return init_project(options.name, options.dry_run, options.project_id)
+    if options.command == "add":
+        return add_dependency(options.name, options.path, options.git, options.ref)
+    if options.command == "remove":
+        return remove_dependency(options.name)
+    if options.command == "install":
+        return install_dependencies()
+    if options.command == "update":
+        if options.name:
+            try:
+                manifest = _read_manifest(Path.cwd())
+                if options.name not in manifest.get("dependencies", {}):
+                    raise ValueError(f"Dependency {options.name!r} is not declared")
+            except (OSError, ValueError) as error:
+                print(f"wwp: {error}", file=sys.stderr)
+                return 1
+        return install_dependencies(update=True, only=options.name)
+    if options.command == "list":
+        return list_dependencies()
     parser.print_help()
     return 0
 
