@@ -304,6 +304,15 @@ class Interpreter:
         if isinstance(node, ast.Identifier):
             return self.environment.get(node.name)
 
+        if isinstance(node, ast.NewExpression):
+            class_value = self._evaluate(node.callee)
+            if not isinstance(class_value, WWSClass):
+                raise WWSRuntimeError(
+                    f"Value after 'new' must be a class, got {type(class_value).__name__}"
+                )
+            arguments = [self._evaluate(argument) for argument in node.arguments]
+            return class_value(*arguments)
+
         if isinstance(node, ast.ObjectLiteral):
             return {key: self._evaluate(value) for key, value in node.fields}
 
