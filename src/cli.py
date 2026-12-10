@@ -28,7 +28,7 @@ def run_file(path_text: str) -> int:
     try:
         path, source = _read_source(path_text)
         program = parse(source)
-        Interpreter().interpret(program)
+        Interpreter(module_paths=[path.parent / ".wwp" / "packages", path.parent]).interpret(program)
         return 0
     except (OSError, UnicodeError, ValueError, LexerError, ParserError,
             WWSRuntimeError, BackendError) as error:
