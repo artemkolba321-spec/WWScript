@@ -101,15 +101,15 @@ def format_diagnostic(error: BaseException, *, filename: str = "<input>",
     """Render a concise error report with an offline fix and an external reference."""
     category = classify_exception(error)
     guide = find_solution(str(error), category)
+    if line is None:
+        match = re.search(r"\bat (\d+):(\d+)\b", str(error))
+        if match:
+            line, column = int(match.group(1)), int(match.group(2))
     location = filename
     if line is not None:
         location += f":{line}"
         if column is not None:
             location += f":{column}"
-    if line is None:
-        match = re.search(r"\bat (\d+):(\d+)\b", str(error))
-        if match:
-            line, column = int(match.group(1)), int(match.group(2))
     return "\n".join((
         f"[{category}] {guide.code}",
         f"File: {location}",
