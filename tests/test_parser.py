@@ -66,7 +66,7 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(obj.fields[0][1].value, 1)
 
     def test_object_fields_without_commas(self):
-        obj = parse('const user = { id: 1\\n name: "bob" }').body[0].initializer
+        obj = parse('const user = { id: 1\n name: "bob" }').body[0].initializer
         self.assertIsInstance(obj, ast.ObjectLiteral)
         self.assertEqual(len(obj.fields), 2)
 
@@ -83,7 +83,7 @@ const users = {
         self.assertIsInstance(collection.elements[0], ast.ObjectLiteral)
 
     def test_collection_without_element_commas(self):
-        collection = parse('const users = { { id: 1 }\\n { id: 2 } }').body[0].initializer
+        collection = parse('const users = { { id: 1 }\n { id: 2 } }').body[0].initializer
         self.assertIsInstance(collection, ast.CollectionLiteral)
         self.assertEqual(len(collection.elements), 2)
 
