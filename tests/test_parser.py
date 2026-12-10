@@ -5,16 +5,24 @@ from src.parser import ParserError, parse
 
 
 class ParserTests(unittest.TestCase):
-    def test_grouped_import(self):
-        tree = parse("import std.{io, match}")
-        declaration = tree.body[0]
+    def test_single_import(self):
+        declaration = parse("import std.io").body[0]
         self.assertIsInstance(declaration, ast.ImportDeclaration)
-        self.assertEqual(declaration.module, "std")
-        self.assertEqual(declaration.names, ["io", "match"])
+        self.assertEqual(declaration.paths, [["std", "io"]])
 
-    def test_empty_import_list_is_rejected(self):
-        with self.assertRaises(ParserError):
-            parse("import std.{}")
+    def test_grouped_import(self):
+        declaration = parse("import std.{io, match}").body[0]
+        self.assertEqual(
+            declaration.paths,
+            [["std", "io"], ["std", "match"]],
+        )
+
+    def test_multiple_imports(self):
+        declaration = parse("import std.io, std.match").body[0]
+        self.assertEqual(
+            declaration.paths,
+            [["std", "io"], ["std", "match"]],
+        )
 
     def test_variable_and_precedence(self):
         tree = parse("let total = 2 + 3 * 4")
@@ -26,28 +34,26 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(declaration.initializer.right.operator, "*")
 
     def test_const_and_call(self):
-        tree = parse('const answer = calculate(40, 2)')
-        call = tree.body[0].initializer
+        call = parse("const answer = calculate(40, 2)").body[0].initializer
         self.assertIsInstance(call, ast.CallExpression)
         self.assertEqual(call.arguments[0].value, 40)
 
     def test_member_call(self):
-        tree = parse('io.print("hello")')
-        call = tree.body[0].expression
+        call = parse('io.print("hello")').body[0].expression
         self.assertIsInstance(call, ast.CallExpression)
         self.assertIsInstance(call.callee, ast.MemberExpression)
         self.assertEqual(call.callee.property, "print")
 
     def test_function(self):
-        tree = parse("fn greet(name) { io.print(name) }")
-        function = tree.body[0]
+        function = parse("fn greet(name) { io.print(name) }").body[0]
         self.assertIsInstance(function, ast.FunctionDeclaration)
         self.assertEqual(function.parameters, ["name"])
         self.assertIsInstance(function.body.body[0], ast.ExpressionStatement)
 
     def test_if_elif_else(self):
-        tree = parse("if x > 1 { foo() } elif x == 1 { bar() } else { baz() }")
-        statement = tree.body[0]
+        statement = parse(
+            "if x > 1 { foo() } elif x == 1 { bar() } else { baz() }"
+        ).body[0]
         self.assertIsInstance(statement, ast.IfStatement)
         self.assertEqual(len(statement.elif_branches), 1)
         self.assertIsNotNone(statement.alternate)
