@@ -51,9 +51,10 @@ class Environment:
 
 
 class UserFunction:
-    def __init__(self, declaration, closure):
+    def __init__(self, declaration, closure, interpreter):
         self.declaration = declaration
         self.closure = closure
+        self.interpreter = interpreter
 
     def __call__(self, *arguments):
         params = self.declaration.parameters
@@ -65,7 +66,7 @@ class UserFunction:
         local = Environment(self.closure)
         for name, value in zip(params, arguments):
             local.define(name, value)
-        return Interpreter()._execute_block(self.declaration.body, local)
+        return self.interpreter._execute_block(self.declaration.body, local)
 
 
 class ArrowFunction:
@@ -111,7 +112,7 @@ class WWSObject:
                 )
             for parameter, value in zip(method.declaration.parameters, arguments):
                 local.define(parameter, value)
-            return Interpreter()._execute_block(method.declaration.body, local)
+            return method.interpreter._execute_block(method.declaration.body, local)
 
         return bound
 
@@ -243,7 +244,7 @@ class Interpreter:
             )
 
         if isinstance(node, ast.FunctionDeclaration):
-            function = UserFunction(node, self.environment)
+            function = UserFunction(node, self.environment, self)
             return self.environment.define(node.name, function)
 
         if isinstance(node, ast.ClassDeclaration):
@@ -257,7 +258,7 @@ class Interpreter:
                     raise WWSRuntimeError(
                         f"Duplicate method {member.name!r} in class {node.name!r}"
                     )
-                methods[member.name] = UserFunction(member, self.environment)
+                methods[member.name] = UserFunction(member, self.environment, self)
             return self.environment.define(node.name, WWSClass(node.name, methods))
 
         if isinstance(node, ast.ModuleDeclaration):
