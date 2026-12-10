@@ -45,7 +45,7 @@ def run_file(path_text: str) -> int:
         ).interpret(program)
         return 0
     except BackendError as error:
-        print(f"wws: internal backend failure: {error}", file=sys.stderr)
+        print("wws: " + format_diagnostic(error, filename=path_text), file=sys.stderr)
         return 1
     except (OSError, UnicodeError, ValueError, LexerError, ParserError,
             WWSRuntimeError, EOFError, KeyboardInterrupt) as error:
