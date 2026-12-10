@@ -11,6 +11,8 @@ from src.wwp_cli import (
     list_dependencies,
     remove_dependency,
 )
+from src.parser import parse
+from src.runtime import Interpreter
 
 
 class WWPodeCLITests(unittest.TestCase):
@@ -75,7 +77,8 @@ class WWPodeCLITests(unittest.TestCase):
             self.assertEqual(init_project(str(app)), 0)
             self.assertEqual(init_project(str(library)), 0)
             (library / "main.wws").write_text(
-                'fn hello() { "hello" }', encoding="utf-8"
+                'fn hello() { "hello from installed package" }',
+                encoding="utf-8",
             )
 
             self.assertEqual(
@@ -85,6 +88,15 @@ class WWPodeCLITests(unittest.TestCase):
             installed = app / ".wwp" / "packages" / "library"
             self.assertTrue((installed / "main.wws").is_file())
             self.assertTrue((app / "wwp.lock").is_file())
+
+            runtime_output = []
+            Interpreter(
+                output_function=runtime_output.append,
+                module_paths=[app / ".wwp" / "packages"],
+            ).interpret(parse(
+                'import library\\nio.print(library.hello())'
+            ))
+            self.assertEqual(runtime_output, ["hello from installed package"])
 
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
