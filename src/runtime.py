@@ -626,8 +626,16 @@ class Interpreter:
             if name == "foreach":
                 def foreach(callback):
                     try:
+                        parameters = getattr(
+                            getattr(callback, "declaration", None),
+                            "parameters",
+                            None,
+                        )
                         for item in value:
-                            callback(item)
+                            if parameters is not None and len(parameters) == 0:
+                                callback()
+                            else:
+                                callback(item)
                         return _ChainResult()
                     except Exception as error:
                         return _ChainResult(error)
