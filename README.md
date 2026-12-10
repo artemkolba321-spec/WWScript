@@ -56,6 +56,17 @@ Show the installed version:
 wws --version
 ```
 
+Look up a diagnostic code without an internet connection:
+
+```bash
+wws explain WWS-SYN-001
+```
+
+WWScript diagnostics include a local explanation, a suggested fix, a documentation
+URL, and a web-search URL that can be copied and opened later on a phone with internet.
+The local explanation works offline; opening external links requires a connection.
+
+
 You can also run the CLI without installing it:
 
 ```bash
