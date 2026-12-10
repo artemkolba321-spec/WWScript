@@ -8,22 +8,66 @@ $TempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("wwscript-install-" + [
 $ZipPath = Join-Path $TempRoot "wwscript.zip"
 $ExtractPath = Join-Path $TempRoot "source"
 
+function Refresh-Path {
+    $MachinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
+    $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
+    $env:Path = "$UserPath;$MachinePath"
+}
+
+function Test-PythonCommand($Command, $Prefix) {
+    $resolved = Get-Command $Command -ErrorAction SilentlyContinue
+    if ($null -eq $resolved -or $resolved.CommandType -ne "Application") { return $null }
+
+    # Ignore the Microsoft Store execution-alias stubs; they are not Python.
+    if ($resolved.Source -match "\\Microsoft\\WindowsApps\\python(?:3)?\.exe$") { return $null }
+
+    $oldErrorAction = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = "Continue"
+        & $resolved.Source @($Prefix) -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" 2>$null | Out-Null
+        if ($LASTEXITCODE -eq 0) {
+            return @{ Command = $resolved.Source; Prefix = @($Prefix) }
+        }
+    } catch {
+        # A broken command or Store alias should not stop discovery.
+    } finally {
+        $ErrorActionPreference = $oldErrorAction
+    }
+    return $null
+}
+
 function Find-Python {
+    Refresh-Path
     $candidates = @(
         @{ Command = "py"; Prefix = @("-3") },
         @{ Command = "python"; Prefix = @() },
         @{ Command = "python3"; Prefix = @() }
     )
     foreach ($candidate in $candidates) {
-        $exe = Get-Command $candidate.Command -ErrorAction SilentlyContinue
-        if ($null -eq $exe) { continue }
-        $PythonArgs = @($candidate.Prefix) + @("-c", "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)")
-        & $candidate.Command @PythonArgs 2>$null
-        if ($LASTEXITCODE -eq 0) {
-            return @{ Command = $candidate.Command; Prefix = $candidate.Prefix }
+        $found = Test-PythonCommand $candidate.Command $candidate.Prefix
+        if ($null -ne $found) { return $found }
+    }
+
+    $winget = Get-Command "winget" -ErrorAction SilentlyContinue
+    if ($null -ne $winget) {
+        Write-Host "Python 3.12 was not found. Installing it with Windows Package Manager..."
+        & $winget.Source install --id Python.Python.3.12 --exact --scope user --silent --accept-package-agreements --accept-source-agreements
+        if ($LASTEXITCODE -ne 0) {
+            throw "Python installation through winget failed. Install Python 3.10+ from https://www.python.org/downloads/windows/ and run this installer again."
+        }
+        Refresh-Path
+        foreach ($candidate in $candidates) {
+            $found = Test-PythonCommand $candidate.Command $candidate.Prefix
+            if ($null -ne $found) { return $found }
+        }
+        $python312 = Join-Path $env:LOCALAPPDATA "Programs\Python\Python312\python.exe"
+        if (Test-Path $python312) {
+            $found = Test-PythonCommand $python312 @()
+            if ($null -ne $found) { return $found }
         }
     }
-    throw "WWScript requires Python 3.10 or newer. Install Python and run this installer again."
+
+    throw "Python 3.10 or newer is required. Install it from https://www.python.org/downloads/windows/, enable the option to add Python to PATH, then run this installer again."
 }
 
 try {
@@ -62,12 +106,7 @@ try {
         [Environment]::SetEnvironmentVariable("Path", $NewUserPath, "User")
     }
 
-    # Make the commands available in this PowerShell session immediately too.
-    $CurrentPathEntries = @($env:Path -split ";" | Where-Object { $_ })
-    $AlreadyInCurrentPath = $CurrentPathEntries | Where-Object {
-        [string]::Equals($_.TrimEnd("\\"), $ScriptsDir.TrimEnd("\\"), [StringComparison]::OrdinalIgnoreCase)
-    }
-    if (-not $AlreadyInCurrentPath) {
+    if (($env:Path -split ";") -notcontains $ScriptsDir) {
         $env:Path = "$ScriptsDir;$env:Path"
     }
 
