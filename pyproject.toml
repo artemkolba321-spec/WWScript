@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wwscript"
+version = "0.1.0"
+description = "The WWScript programming language interpreter and command-line tools"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+    { name = "WWScript contributors" }
+]
+keywords = ["wwscript", "programming-language", "interpreter"]
+
+[project.scripts]
+wws = "src.cli:main"
+
+[tool.setuptools]
+packages = ["src"]
