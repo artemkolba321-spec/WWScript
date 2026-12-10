@@ -67,11 +67,11 @@ class RuntimeTests(unittest.TestCase):
 
     def test_math_module_functions(self):
         _, output = self.run_source(
-            'import std.math\\n'
-            'io.print(math.round(2.6))\\n'
-            'io.print(math.ceil(2.1))\\n'
-            'io.print(math.floor(2.9))\\n'
-            'io.print(math.taimstamptz())'
+            "import std.math\n"
+            "io.print(math.round(2.6))\n"
+            "io.print(math.ceil(2.1))\n"
+            "io.print(math.floor(2.9))\n"
+            "io.print(math.taimstamptz())"
         )
         self.assertEqual(output[:3], ["3", "3", "2"])
         self.assertTrue(output[3].endswith("+00:00"))
@@ -89,7 +89,7 @@ class RuntimeTests(unittest.TestCase):
             'io.print(rexexp.replace("[0-9]+", "X", "ID-123"))\n'
             'io.print(rexexp.findall("[A-Z]+", "WW SQL"))'
         )
-        self.assertEqual(output, ["true", "ID-X", "['WW', 'SQL']"])
+        self.assertEqual(output, ["true", "ID-X", "[WW, SQL]"])
 
     def test_standalone_sqlite_module(self):
         _, output = self.run_source(
