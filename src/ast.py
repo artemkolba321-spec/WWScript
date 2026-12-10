@@ -11,8 +11,8 @@ class Program:
 
 @dataclass
 class ImportDeclaration:
-    module: str
-    names: list[str] = field(default_factory=list)
+    # Each imported item is stored as a dotted path, e.g. ["std", "io"].
+    paths: list[list[str]] = field(default_factory=list)
 
 
 @dataclass
