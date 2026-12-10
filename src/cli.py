@@ -6,6 +6,8 @@ import argparse
 import sys
 from pathlib import Path
 
+from .diagnostics import find_guide_by_code, format_diagnostic, format_guide
+
 from .lexer import LexerError
 from .linter import lint
 from .parser import ParserError, parse
@@ -42,9 +44,12 @@ def run_file(path_text: str) -> int:
             module_paths=[path.parent / ".wwp" / "packages", path.parent]
         ).interpret(program)
         return 0
+    except BackendError as error:
+        print("wws: " + format_diagnostic(error, filename=path_text), file=sys.stderr)
+        return 1
     except (OSError, UnicodeError, ValueError, LexerError, ParserError,
-            WWSRuntimeError, BackendError) as error:
-        print(f"wws: {error}", file=sys.stderr)
+            WWSRuntimeError, EOFError, KeyboardInterrupt) as error:
+        print("wws: " + format_diagnostic(error, filename=path_text), file=sys.stderr)
         return 1
 
 
@@ -56,7 +61,7 @@ def check_file(path_text: str) -> int:
         print(f"Syntax OK: {path}")
         return 0
     except (OSError, UnicodeError, ValueError, LexerError, ParserError) as error:
-        print(f"wws: {error}", file=sys.stderr)
+        print("wws: " + format_diagnostic(error, filename=path_text), file=sys.stderr)
         return 1
 
 
@@ -78,6 +83,11 @@ def build_parser() -> argparse.ArgumentParser:
     check_command = commands.add_parser("check", help="check .wws syntax without running it")
     check_command.add_argument("file", help="path to the .wws file")
 
+    explain_command = commands.add_parser(
+        "explain", help="look up a WWScript diagnostic offline"
+    )
+    explain_command.add_argument("code", help="diagnostic code, for example WWS-SYN-001")
+
     return parser
 
 
@@ -95,6 +105,13 @@ def main(argv: list[str] | None = None) -> int:
         return run_file(options.file)
     if options.command == "check":
         return check_file(options.file)
+    if options.command == "explain":
+        guide = find_guide_by_code(options.code)
+        if guide is None:
+            print(f"Unknown WWScript diagnostic code: {options.code}", file=sys.stderr)
+            return 1
+        print(format_guide(guide))
+        return 0
 
     parser.print_help()
     return 0

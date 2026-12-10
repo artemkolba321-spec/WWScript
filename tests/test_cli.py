@@ -44,6 +44,16 @@ class CLITests(unittest.TestCase):
             self.assertIn("WARNING", errors.getvalue())
             self.assertIn("Syntax OK", output.getvalue())
 
+    def test_explain_command_looks_up_diagnostic_offline(self):
+        from src.cli import main
+
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            result = main(["explain", "WWS-SYN-001"])
+        self.assertEqual(result, 0)
+        self.assertIn("Syntax Error", output.getvalue())
+        self.assertIn("Reference: https://", output.getvalue())
+
     def test_run_executes_source_file(self):
         with tempfile.TemporaryDirectory() as directory:
             source = 'import std.io\nio.print("Hello from WWScript")'
