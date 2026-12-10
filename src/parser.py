@@ -358,6 +358,15 @@ class Parser:
         if token.kind == "STRING":
             self._advance()
             return ast.Literal(token.value, token.value)
+        if token.kind == "IDENTIFIER" and token.value in ("true", "false", "null", "undefined"):
+            self._advance()
+            values = {
+                "true": True,
+                "false": False,
+                "null": None,
+                "undefined": None,
+            }
+            return ast.Literal(values[token.value], token.value)
         if token.kind in ("IDENTIFIER", "KEYWORD") and token.value == "Array":
             self._advance()
             return ast.Identifier(token.value)
