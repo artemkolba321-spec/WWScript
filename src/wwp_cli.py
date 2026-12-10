@@ -8,12 +8,14 @@ import sys
 from pathlib import Path
 
 VERSION = "0.1.0"
+PROJECT_ID_PATTERN = r"[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z][A-Za-z0-9-]*)+"
 
 
-def _project_files(project_name: str) -> dict[str, str]:
+def _project_files(project_name: str, project_id: str) -> dict[str, str]:
     return {
         "wwp.toml": (
             "[project]\n"
+            f'id = "{project_id}"\n'
             f'name = "{project_name}"\n'
             'version = "0.1.0"\n'
             'entry = "main.wws"\n'
@@ -37,7 +39,11 @@ def _project_files(project_name: str) -> dict[str, str]:
     }
 
 
-def init_project(name: str | None = None, dry_run: bool = False) -> int:
+def init_project(
+    name: str | None = None,
+    dry_run: bool = False,
+    project_id: str | None = None,
+) -> int:
     target = Path(name).expanduser() if name else Path.cwd()
     project_name = target.name
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", project_name):
@@ -48,9 +54,21 @@ def init_project(name: str | None = None, dry_run: bool = False) -> int:
         )
         return 1
 
-    files = _project_files(project_name)
+    resolved_id = project_id or f"com.example.{project_name}"
+    if not re.fullmatch(PROJECT_ID_PATTERN, resolved_id):
+        print(
+            "wwp: project ID must use reverse-DNS notation, "
+            "for example com.example.my-project",
+            file=sys.stderr,
+        )
+        return 1
 
-    conflicts = [str(target / filename) for filename in files if (target / filename).exists()]
+    files = _project_files(project_name, resolved_id)
+    conflicts = [
+        str(target / filename)
+        for filename in files
+        if (target / filename).exists()
+    ]
     if conflicts:
         print("wwp: refusing to overwrite existing files:", file=sys.stderr)
         for path in conflicts:
@@ -58,6 +76,7 @@ def init_project(name: str | None = None, dry_run: bool = False) -> int:
         return 1
 
     print(f"{'[dry-run] ' if dry_run else ''}Create WWPode project: {target}")
+    print(f"  project ID: {resolved_id}")
     if not target.exists():
         print(f"  create directory: {target}")
     for filename in files:
@@ -69,8 +88,8 @@ def init_project(name: str | None = None, dry_run: bool = False) -> int:
 
     try:
         target.mkdir(parents=True, exist_ok=True)
-        for filename, content in files.items():
-            (target / filename).write_text(content, encoding="utf-8")
+        for filename, text in files.items():
+            (target / filename).write_text(text, encoding="utf-8")
     except OSError as error:
         print(f"wwp: could not create project: {error}", file=sys.stderr)
         return 1
@@ -94,6 +113,11 @@ def build_parser() -> argparse.ArgumentParser:
     init_command = commands.add_parser("init", help="create a WWScript project")
     init_command.add_argument("name", nargs="?", help="new project directory/name")
     init_command.add_argument(
+        "--id",
+        dest="project_id",
+        help="project ID in reverse-DNS notation",
+    )
+    init_command.add_argument(
         "--dry-run",
         action="store_true",
         help="show what would be created without changing the filesystem",
@@ -102,10 +126,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    options = build_parser().parse_args(argv)
+    parser = build_parser()
+    options = parser.parse_args(argv)
     if options.command == "init":
-        return init_project(options.name, options.dry_run)
-    build_parser().print_help()
+        return init_project(options.name, options.dry_run, options.project_id)
+    parser.print_help()
     return 0
 
 
