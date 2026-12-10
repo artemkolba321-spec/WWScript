@@ -17,7 +17,7 @@ except ModuleNotFoundError:  # Python 3.10
 
 
 VERSION = "0.2.0"
-PROJECT_ID_PATTERN = r"[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z][A-Za-z0-9-])*"
+PROJECT_ID_PATTERN = r"[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z][A-Za-z0-9-]*)+"
 PACKAGE_NAME_PATTERN = r"[A-Za-z0-9][A-Za-z0-9_-]*"
 
 
@@ -247,8 +247,12 @@ def _install_one(
         if not source.is_absolute():
             source = (project_dir / source).resolve()
         source = source.resolve()
-        if source == project_dir.resolve() or project_dir.resolve() in source.parents:
-            raise ValueError("A local dependency cannot point inside the consuming project")
+        if (
+            source == project_dir.resolve()
+            or project_dir.resolve() in source.parents
+            or source in project_dir.resolve().parents
+        ):
+            raise ValueError("A local dependency cannot contain or point inside the consuming project")
         _copy_local_package(source, destination)
         return {"type": "path", "path": str(spec["path"]), "resolved": str(source)}
 
@@ -285,20 +289,27 @@ def _install_one(
     )
 
 
-def install_dependencies(project_dir: Path | None = None, update: bool = False) -> int:
+def install_dependencies(
+    project_dir: Path | None = None,
+    update: bool = False,
+    only: str | None = None,
+) -> int:
     project_dir = (project_dir or Path.cwd()).expanduser().resolve()
     try:
         manifest = _read_manifest(project_dir)
         dependencies = manifest.get("dependencies", {})
         if not isinstance(dependencies, dict):
             raise ValueError("[dependencies] must be a TOML table")
+        if only is not None and only not in dependencies:
+            raise ValueError(f"Dependency {only!r} is not declared")
         lock = _load_lock(project_dir)
         previous_packages = lock.get("packages", {})
         packages_dir = project_dir / ".wwp" / "packages"
         packages_dir.mkdir(parents=True, exist_ok=True)
 
-        installed = {}
-        for name, spec in dependencies.items():
+        installed = {} if only is None else dict(previous_packages)
+        selected = dependencies.items() if only is None else [(only, dependencies[only])]
+        for name, spec in selected:
             if not isinstance(spec, dict):
                 raise ValueError(
                     f"Dependency {name!r} must use a {{ path = ... }} or {{ git = ... }} source"
@@ -458,7 +469,7 @@ def main(argv: list[str] | None = None) -> int:
             except (OSError, ValueError) as error:
                 print(f"wwp: {error}", file=sys.stderr)
                 return 1
-        return install_dependencies(update=True)
+        return install_dependencies(update=True, only=options.name)
     if options.command == "list":
         return list_dependencies()
     parser.print_help()
