@@ -25,6 +25,7 @@ class VariableDeclaration:
     kind: str
     name: str
     initializer: Any
+    type_annotation: str | None = None
 
 
 @dataclass
