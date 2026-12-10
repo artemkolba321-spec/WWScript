@@ -84,6 +84,9 @@ class Parser:
             return self._class_declaration()
         if self._at("let") or self._at("const"):
             return self._variable_declaration()
+        if (self._current().kind == "IDENTIFIER"
+                and self.tokens[self.position + 1].value == ":="):
+            return self._short_variable_declaration()
         if self._at("async") and self.tokens[self.position + 1].value == "fn":
             self._advance()
             return self._function_declaration(is_async=True)
@@ -145,6 +148,11 @@ class Parser:
         return ast.VariableDeclaration(
             kind, name, self._expression(), type_annotation
         )
+
+    def _short_variable_declaration(self):
+        name = self._expect_kind("IDENTIFIER", "variable name").value
+        self._expect(":=")
+        return ast.VariableDeclaration("let", name, self._expression())
 
     def _function_declaration(self, is_async=False):
         self._expect("fn")
@@ -330,6 +338,18 @@ class Parser:
 
     def _primary(self):
         token = self._current()
+        if self._match("new"):
+            class_token = self._expect_kind("IDENTIFIER", "class name after 'new'")
+            callee = ast.Identifier(class_token.value)
+            arguments = []
+            if self._match("("):
+                if not self._at(")"):
+                    while True:
+                        arguments.append(self._expression())
+                        if not self._match(","):
+                            break
+                self._expect(")")
+            return ast.NewExpression(callee, arguments)
         if token.kind == "NUMBER":
             self._advance()
             raw = token.value.replace("_", "")
