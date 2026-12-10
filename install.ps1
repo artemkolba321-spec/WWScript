@@ -24,7 +24,8 @@ function Test-PythonCommand($Command, $Prefix) {
     $oldErrorAction = $ErrorActionPreference
     try {
         $ErrorActionPreference = "Continue"
-        & $resolved.Source @($Prefix) -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" 2>$null | Out-Null
+        $pythonArgs = @($Prefix) + @("-c", "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)")
+        & $resolved.Source @pythonArgs 2>$null | Out-Null
         if ($LASTEXITCODE -eq 0) {
             return @{ Command = $resolved.Source; Prefix = @($Prefix) }
         }
