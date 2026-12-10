@@ -24,6 +24,16 @@ vsce package
 
 Then install the generated `.vsix` file from the Extensions view using **Install from VSIX...**.
 
+## Enable the WWScript file icon
+
+After launching the extension in the Extension Development Host:
+
+1. Open the Command Palette with `Ctrl+Shift+P`.
+2. Run **Preferences: File Icon Theme**.
+3. Select **WWScript Icons**.
+
+VS Code requires users to select a file icon theme; extensions cannot silently replace the currently selected theme. Once selected, files ending in `.wws` display the WWScript logo in the Explorer.
+
 ## Current language keywords
 
 ```text
