@@ -67,6 +67,12 @@ class UnaryExpression:
 
 
 @dataclass
+class MemberExpression:
+    object: Any
+    property: str
+
+
+@dataclass
 class CallExpression:
     callee: Any
     arguments: list[Any] = field(default_factory=list)
