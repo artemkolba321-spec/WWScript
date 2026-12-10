@@ -60,6 +60,15 @@ class Parser:
             )
         return self._advance()
 
+    def _import_name(self):
+        token = self._current()
+        if token.kind not in ("IDENTIFIER", "KEYWORD"):
+            raise ParserError(
+                f"Expected import name, got {token.value!r} "
+                f"at {token.line}:{token.column}"
+            )
+        return self._advance().value
+
     def parse(self):
         body = []
         while self._current().kind != "EOF":
@@ -84,30 +93,27 @@ class Parser:
 
     def _import_declaration(self):
         self._expect("import")
-        module = self._expect_kind("IDENTIFIER", "module name").value
-        self._expect(".")
-        self._expect("{")
-
-        names = []
-        if self._at("}"):
-            token = self._current()
-            raise ParserError(
-                f"Import list cannot be empty at {token.line}:{token.column}"
-            )
+        paths = []
 
         while True:
-            token = self._current()
-            if token.kind not in ("IDENTIFIER", "KEYWORD"):
-                raise ParserError(
-                    f"Expected imported module name, got {token.value!r} "
-                    f"at {token.line}:{token.column}"
-                )
-            names.append(self._advance().value)
+            prefix = [self._import_name()]
+
+            while self._match("."):
+                if self._match("{"):
+                    grouped_names = [self._import_name()]
+                    while self._match(","):
+                        grouped_names.append(self._import_name())
+                    self._expect("}")
+                    paths.extend([prefix + [name] for name in grouped_names])
+                    break
+                prefix.append(self._import_name())
+            else:
+                paths.append(prefix)
+
             if not self._match(","):
                 break
 
-        self._expect("}")
-        return ast.ImportDeclaration(module, names)
+        return ast.ImportDeclaration(paths)
 
     def _variable_declaration(self):
         kind = self._advance().value
