@@ -82,3 +82,15 @@ class MemberExpression:
 class CallExpression:
     callee: Any
     arguments: list[Any] = field(default_factory=list)
+
+
+@dataclass
+class ObjectLiteral:
+    """An object literal containing named fields."""
+    fields: list[tuple[str, Any]] = field(default_factory=list)
+
+
+@dataclass
+class CollectionLiteral:
+    """A collection literal containing ordered elements."""
+    elements: list[Any] = field(default_factory=list)
