@@ -69,10 +69,21 @@ class Parser:
             )
         return self._advance().value
 
+    def _append_statement(self, body, terminator=None):
+        body.append(self._statement())
+        current = self._current()
+        previous = self.tokens[self.position - 1]
+        if (current.kind != "EOF" and current.value != terminator
+                and current.line == previous.line):
+            raise ParserError(
+                f"Unexpected token {current.value!r} after statement "
+                f"at {current.line}:{current.column}"
+            )
+
     def parse(self):
         body = []
         while self._current().kind != "EOF":
-            body.append(self._statement())
+            self._append_statement(body)
         return ast.Program(body)
 
     def _statement(self):
@@ -178,7 +189,7 @@ class Parser:
                 raise ParserError(
                     f"Unterminated block at {token.line}:{token.column}"
                 )
-            body.append(self._statement())
+            self._append_statement(body, terminator="}")
         self._expect("}")
         return ast.BlockStatement(body)
 
