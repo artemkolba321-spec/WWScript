@@ -4,7 +4,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.wwp_cli import init_project
+from src.wwp_cli import (
+    add_dependency,
+    init_project,
+    install_dependencies,
+    list_dependencies,
+    remove_dependency,
+)
 
 
 class WWPodeCLITests(unittest.TestCase):
@@ -15,10 +21,9 @@ class WWPodeCLITests(unittest.TestCase):
             with contextlib.redirect_stdout(output):
                 result = init_project(str(target))
             self.assertEqual(result, 0)
-            self.assertTrue((target / "wwp.toml").is_file())
+            self.assertTrue((target / "project.toml").is_file())
             self.assertTrue((target / "main.wws").is_file())
-            self.assertTrue((target / "README.md").is_file())
-            manifest = (target / "wwp.toml").read_text(encoding="utf-8")
+            manifest = (target / "project.toml").read_text(encoding="utf-8")
             self.assertIn('id = "com.example.demo"', manifest)
             self.assertIn('name = "demo"', manifest)
 
@@ -27,7 +32,7 @@ class WWPodeCLITests(unittest.TestCase):
             target = Path(directory) / "demo"
             result = init_project(str(target), project_id="org.example.demo")
             self.assertEqual(result, 0)
-            manifest = (target / "wwp.toml").read_text(encoding="utf-8")
+            manifest = (target / "project.toml").read_text(encoding="utf-8")
             self.assertIn('id = "org.example.demo"', manifest)
 
     def test_init_rejects_invalid_project_id(self):
@@ -61,6 +66,44 @@ class WWPodeCLITests(unittest.TestCase):
                 result = init_project(str(target))
             self.assertEqual(result, 1)
             self.assertEqual((target / "main.wws").read_text(), "keep me")
+
+    def test_add_install_list_and_remove_local_dependency(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            app = root / "app"
+            library = root / "library"
+            self.assertEqual(init_project(str(app)), 0)
+            self.assertEqual(init_project(str(library)), 0)
+            (library / "main.wws").write_text(
+                'fn hello() { "hello" }', encoding="utf-8"
+            )
+
+            self.assertEqual(
+                add_dependency("library", path="../library", project_dir=app),
+                0,
+            )
+            installed = app / ".wwp" / "packages" / "library"
+            self.assertTrue((installed / "main.wws").is_file())
+            self.assertTrue((app / "wwp.lock").is_file())
+
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(list_dependencies(app), 0)
+            self.assertIn("installed", output.getvalue())
+
+            self.assertEqual(remove_dependency("library", project_dir=app), 0)
+            self.assertFalse(installed.exists())
+            self.assertNotIn(
+                "library",
+                (app / "project.toml").read_text(encoding="utf-8"),
+            )
+
+    def test_install_with_no_dependencies_creates_lockfile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "demo"
+            self.assertEqual(init_project(str(target)), 0)
+            self.assertEqual(install_dependencies(target), 0)
+            self.assertTrue((target / "wwp.lock").is_file())
 
 
 if __name__ == "__main__":
