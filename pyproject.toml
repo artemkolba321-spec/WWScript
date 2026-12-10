@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "The WWScript programming language interpreter and command-line tools"
 readme = "README.md"
 requires-python = ">=3.10"
+dependencies = ["tomli>=2; python_version < '3.11'"]
 license = { text = "MIT" }
 authors = [
     { name = "WWScript contributors" }
