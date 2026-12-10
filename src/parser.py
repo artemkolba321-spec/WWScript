@@ -289,6 +289,38 @@ class Parser:
         self._expect("}")
         return ast.CollectionLiteral(elements)
 
+    def _looks_like_arrow_function(self):
+        if not self._at("("):
+            return False
+        depth = 0
+        for index in range(self.position, len(self.tokens)):
+            value = self.tokens[index].value
+            if value == "(":
+                depth += 1
+            elif value == ")":
+                depth -= 1
+                if depth == 0:
+                    return (
+                        index + 1 < len(self.tokens)
+                        and self.tokens[index + 1].value == "=>"
+                    )
+        return False
+
+    def _arrow_function(self):
+        self._expect("(")
+        parameters = []
+        if not self._at(")"):
+            while True:
+                parameters.append(
+                    self._expect_kind("IDENTIFIER", "callback parameter").value
+                )
+                if not self._match(","):
+                    break
+        self._expect(")")
+        self._expect("=>")
+        body = self._block()
+        return ast.ArrowFunctionExpression(parameters, body)
+
     def _primary(self):
         token = self._current()
         if token.kind == "NUMBER":
@@ -304,6 +336,8 @@ class Parser:
             return ast.Identifier(token.value)
         if self._at("{"):
             return self._brace_literal()
+        if self._looks_like_arrow_function():
+            return self._arrow_function()
         if self._match("("):
             expression = self._expression()
             self._expect(")")
