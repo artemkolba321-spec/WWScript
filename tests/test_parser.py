@@ -44,6 +44,12 @@ class ParserTests(unittest.TestCase):
         declaration = parse("let count: i32 = 10").body[0]
         self.assertEqual(declaration.type_annotation, "i32")
 
+    def test_array_constructor_call(self):
+        call = parse("Array(user)").body[0].expression
+        self.assertIsInstance(call, ast.CallExpression)
+        self.assertEqual(call.callee.name, "Array")
+        self.assertEqual(call.arguments[0].name, "user")
+
     def test_const_and_call(self):
         call = parse("const answer = calculate(40, 2)").body[0].initializer
         self.assertIsInstance(call, ast.CallExpression)
