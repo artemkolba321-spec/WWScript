@@ -2,7 +2,7 @@
 $ErrorActionPreference = "Stop"
 
 $RepoArchive = "https://codeload.github.com/artemkolba321-spec/WWScript/zip/refs/heads/main"
-$InstallRoot = if ($env:WW_SCRIPT_HOME) { $env:WW_SCRIPT_HOME } else { Join-Path $env:LOCALAPPDATA "WWScript" }
+$InstallRoot = if ($env:WWSCRIPT_HOME) { $env:WW_SCRIPT_HOME } else { Join-Path $env:LOCALAPPDATA "WWScript" }
 $Venv = Join-Path $InstallRoot "venv"
 $TempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("wwscript-install-" + [guid]::NewGuid().ToString("N"))
 $ZipPath = Join-Path $TempRoot "wwscript.zip"
@@ -10,7 +10,7 @@ $ExtractPath = Join-Path $TempRoot "source"
 
 function Find-Python {
     $candidates = @(
-        @{ Command = "py"; Prefix = @("-3.10") },
+        @{ Command = "py"; Prefix = @("-3") },
         @{ Command = "python"; Prefix = @() },
         @{ Command = "python3"; Prefix = @() }
     )
