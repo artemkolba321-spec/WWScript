@@ -463,7 +463,7 @@ class Interpreter:
                     try:
                         manifest_text = manifest.read_text(encoding="utf-8")
                         match = re.search(
-                            r'(?m)^\\s*entry\\s*=\\s*"([^"]+)"',
+                            r'(?m)^\s*entry\s*=\s*"([^"]+)"',
                             manifest_text,
                         )
                         if match:
