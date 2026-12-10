@@ -67,6 +67,8 @@ class Parser:
         return ast.Program(body)
 
     def _statement(self):
+        if self._at("import"):
+            return self._import_declaration()
         if self._at("let") or self._at("const"):
             return self._variable_declaration()
         if self._at("async") and self.tokens[self.position + 1].value == "fn":
@@ -79,6 +81,33 @@ class Parser:
         if self._at("{"):
             return self._block()
         return ast.ExpressionStatement(self._expression())
+
+    def _import_declaration(self):
+        self._expect("import")
+        module = self._expect_kind("IDENTIFIER", "module name").value
+        self._expect(".")
+        self._expect("{")
+
+        names = []
+        if self._at("}"):
+            token = self._current()
+            raise ParserError(
+                f"Import list cannot be empty at {token.line}:{token.column}"
+            )
+
+        while True:
+            token = self._current()
+            if token.kind not in ("IDENTIFIER", "KEYWORD"):
+                raise ParserError(
+                    f"Expected imported module name, got {token.value!r} "
+                    f"at {token.line}:{token.column}"
+                )
+            names.append(self._advance().value)
+            if not self._match(","):
+                break
+
+        self._expect("}")
+        return ast.ImportDeclaration(module, names)
 
     def _variable_declaration(self):
         kind = self._advance().value
