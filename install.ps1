@@ -2,7 +2,7 @@
 $ErrorActionPreference = "Stop"
 
 $RepoArchive = "https://codeload.github.com/artemkolba321-spec/WWScript/zip/refs/heads/main"
-$InstallRoot = if ($env:WWSCRIPT_HOME) { $env:WW_SCRIPT_HOME } else { Join-Path $env:LOCALAPPDATA "WWScript" }
+$InstallRoot = if ($env:WWSCRIPT_HOME) { $env:WWSCRIPT_HOME } else { Join-Path $env:LOCALAPPDATA "WWScript" }
 $Venv = Join-Path $InstallRoot "venv"
 $TempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("wwscript-install-" + [guid]::NewGuid().ToString("N"))
 $ZipPath = Join-Path $TempRoot "wwscript.zip"
@@ -50,22 +50,36 @@ try {
     & $VenvPython -m pip install --upgrade $SourceRoot.FullName
     if ($LASTEXITCODE -ne 0) { throw "WWScript installation failed." }
 
+    # Persist the Scripts directory in the user's PATH.
     $ScriptsDir = Join-Path $Venv "Scripts"
     $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
-    $PathEntries = @($UserPath -split ";" | Where-Object { $_ })
-    if ($PathEntries -notcontains $ScriptsDir) {
+    $PathEntries = @($UserPath -split ";" | Where-Object { $_ -and $_.Trim() })
+    $AlreadyInUserPath = $PathEntries | Where-Object {
+        [string]::Equals($_.TrimEnd("\\"), $ScriptsDir.TrimEnd("\\"), [StringComparison]::OrdinalIgnoreCase)
+    }
+    if (-not $AlreadyInUserPath) {
         $NewUserPath = (@($PathEntries) + $ScriptsDir) -join ";"
         [Environment]::SetEnvironmentVariable("Path", $NewUserPath, "User")
     }
-    if (($env:Path -split ";") -notcontains $ScriptsDir) {
+
+    # Make the commands available in this PowerShell session immediately too.
+    $CurrentPathEntries = @($env:Path -split ";" | Where-Object { $_ })
+    $AlreadyInCurrentPath = $CurrentPathEntries | Where-Object {
+        [string]::Equals($_.TrimEnd("\\"), $ScriptsDir.TrimEnd("\\"), [StringComparison]::OrdinalIgnoreCase)
+    }
+    if (-not $AlreadyInCurrentPath) {
         $env:Path = "$ScriptsDir;$env:Path"
     }
 
     Write-Host ""
     Write-Host "WWScript and WWPode were installed."
     Write-Host "Commands: wws, wwp"
-    Write-Host "The installer's current PowerShell session can use the commands now."
-    Write-Host "New terminals will also find them through your user PATH."
+    Write-Host "The commands are available in this PowerShell session and future terminals."
+    if ($AlreadyInUserPath) {
+        Write-Host "The Scripts directory was already present in your user PATH."
+    } else {
+        Write-Host "Added $ScriptsDir to your user PATH."
+    }
 }
 finally {
     if (Test-Path $TempRoot) {
