@@ -50,6 +50,19 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(call.callee.name, "Array")
         self.assertEqual(call.arguments[0].name, "user")
 
+    def test_short_variable_declaration_with_new(self):
+        declaration = parse("shop := new Ecom").body[0]
+        self.assertIsInstance(declaration, ast.VariableDeclaration)
+        self.assertEqual(declaration.kind, "let")
+        self.assertEqual(declaration.name, "shop")
+        self.assertIsInstance(declaration.initializer, ast.NewExpression)
+        self.assertEqual(declaration.initializer.callee.name, "Ecom")
+
+    def test_new_with_constructor_arguments_syntax(self):
+        expression = parse("shop := new Ecom(1)").body[0].initializer
+        self.assertIsInstance(expression, ast.NewExpression)
+        self.assertEqual(expression.arguments[0].value, 1)
+
     def test_const_and_call(self):
         call = parse("const answer = calculate(40, 2)").body[0].initializer
         self.assertIsInstance(call, ast.CallExpression)
