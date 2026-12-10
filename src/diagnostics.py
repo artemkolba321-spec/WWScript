@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from urllib.parse import quote_plus
 
 DOCS_BASE = "https://github.com/artemkolba321-spec/WWScript/blob/main/docs/diagnostics.md"
@@ -66,8 +67,10 @@ def classify_exception(error: BaseException) -> str:
         return "Keyboard Error"
     if isinstance(error, (ImportError, ModuleNotFoundError)):
         return "Import Error"
-    if isinstance(error, (SyntaxError,)):
+    if type(error).__name__ in {"LexerError", "ParserError"} or isinstance(error, SyntaxError):
         return "Syntax Error"
+    if "import" in str(error).casefold() or "module" in str(error).casefold():
+        return "Import Error"
     if isinstance(error, OSError):
         return "Input Error"
     return "Runtime Error"
@@ -103,7 +106,11 @@ def format_diagnostic(error: BaseException, *, filename: str = "<input>",
         location += f":{line}"
         if column is not None:
             location += f":{column}"
-    return "\\n".join((
+    if line is None:
+        match = re.search(r"\bat (\d+):(\d+)\b", str(error))
+        if match:
+            line, column = int(match.group(1)), int(match.group(2))
+    return "\n".join((
         f"[{category}] {guide.code}",
         f"File: {location}",
         f"Error: {error}",
@@ -117,3 +124,19 @@ def web_search_url(error_text: str) -> str:
     """Return a URL that can be opened later on a connected phone or computer."""
     query = quote_plus("WWScript " + error_text)
     return "https://www.google.com/search?q=" + query
+
+
+def find_guide_by_code(code: str) -> ErrorGuide | None:
+    """Look up a diagnostic by its stable WWScript code."""
+    normalized = code.strip().upper()
+    return next((guide for guide in _GUIDES if guide.code == normalized), None)
+
+
+def format_guide(guide: ErrorGuide) -> str:
+    """Render a local help entry suitable for the wws explain command."""
+    return "\n".join((
+        f"{guide.category} [{guide.code}]: {guide.title}",
+        f"Possible cause: {guide.cause}",
+        f"Suggested fix: {guide.fix}",
+        f"Reference: {guide.reference_url}",
+    ))
