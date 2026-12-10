@@ -89,7 +89,7 @@ class RuntimeTests(unittest.TestCase):
             'io.print(rexexp.replace("[0-9]+", "X", "ID-123"))\n'
             'io.print(rexexp.findall("[A-Z]+", "WWScript SQL"))'
         )
-        self.assertEqual(output, ["True", "ID-X", "['WW', 'SQL']"])
+        self.assertEqual(output, ["true", "ID-X", "['WW', 'SQL']"])
 
     def test_standalone_sqlite_module(self):
         _, output = self.run_source(
