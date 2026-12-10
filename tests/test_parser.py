@@ -33,6 +33,17 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(declaration.initializer.operator, "+")
         self.assertEqual(declaration.initializer.right.operator, "*")
 
+    def test_variable_with_reference_type_annotation(self):
+        declaration = parse('let user: ^str = io.read("name")').body[0]
+        self.assertIsInstance(declaration, ast.VariableDeclaration)
+        self.assertEqual(declaration.name, "user")
+        self.assertEqual(declaration.type_annotation, "^str")
+        self.assertIsInstance(declaration.initializer, ast.CallExpression)
+
+    def test_variable_with_plain_type_annotation(self):
+        declaration = parse("let count: i32 = 10").body[0]
+        self.assertEqual(declaration.type_annotation, "i32")
+
     def test_const_and_call(self):
         call = parse("const answer = calculate(40, 2)").body[0].initializer
         self.assertIsInstance(call, ast.CallExpression)
