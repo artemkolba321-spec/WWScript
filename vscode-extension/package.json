@@ -16,7 +16,6 @@
     "wws",
     "language"
   ],
-  "main": "./extension.js",
   "contributes": {
     "languages": [
       {
