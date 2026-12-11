@@ -104,24 +104,19 @@ wwp remove my-library
 
 Project metadata is stored in `project.toml`. Installed dependencies are placed in
 `.wwp/packages/`, and `wwp.lock` records the resolved package sources and Git commits.
-WWPode supports local directory and Git dependencies. To publish the current project to a
-WWPode Registry, configure its base URL and run `wwp publish`:
+WWPode supports local directory and Git dependencies. To publish the current project, run:
 
 ```bash
-# Linux / macOS
-export WWP_REGISTRY_URL=https://your-registry.example
 wwp publish
-
-# Or pass the URL for one command
-wwp publish --registry https://your-registry.example
 ```
 
-The command validates `project.toml` and the configured entry file, creates a `.wwp` ZIP
+The command uses the hosted WWPode Registry at `https://wwpode.onrender.com` by default.
+You can override the Registry URL with `WWP_REGISTRY_URL` or pass `--registry` for one
+command. It validates `project.toml` and the configured entry file, creates a `.wwp` ZIP
 archive (excluding `.git`, `.wwp`, virtual environments, caches, and `node_modules`), and
 uploads it to `POST /api/packages`. The Registry validates the package and makes a successful
-publication immediately public. The default Registry URL is `http://localhost:3000` for local
-development. The Registry server must be running and reachable; author authentication is not
-yet implemented.
+publication immediately public. For local development, set `WWP_REGISTRY_URL` to your local
+server address. Author authentication is not yet implemented.
 
 ## Visual Studio Code
 
