@@ -9,27 +9,26 @@ from src.self_update import _choose_release, update_tool
 class SelfUpdateTests(unittest.TestCase):
     def test_selects_latest_stable_release_for_upgrade(self):
         releases = [
-            {"tag_name": "v2.0.0", "draft": False, "prerelease": False},
-            {"tag_name": "v1.0.0", "draft": False, "prerelease": False},
+            {"tag_name": "2.0.0", "draft": False, "prerelease": False},
+            {"tag_name": "1.0.0", "draft": False, "prerelease": False},
         ]
-        self.assertEqual(_choose_release(releases, None, False)["tag_name"], "v2.0.0")
+        self.assertEqual(_choose_release(releases, None, False)["tag_name"], "2.0.0")
 
     def test_selects_requested_release_for_downgrade(self):
-        releases = [{"tag_name": "v1.2.0"}, {"tag_name": "v1.0.0"}]
-        self.assertEqual(_choose_release(releases, "v1.0.0", False)["tag_name"], "v1.0.0")
+        releases = [{"tag_name": "1.2.0"}, {"tag_name": "1.0.0"}]
+        self.assertEqual(_choose_release(releases, "1.0.0", False)["tag_name"], "1.0.0")
 
-    def test_downgrade_requires_leading_v(self):
-        releases = [{"tag_name": "v1.0.0"}]
-        with self.assertRaisesRegex(ValueError, "start with 'v'"):
-            _choose_release(releases, "1.0.0", False)
+    def test_downgrade_accepts_plain_semver_tag(self):
+        releases = [{"tag_name": "1.0.0"}]
+        self.assertEqual(_choose_release(releases, "1.0.0", False)["tag_name"], "1.0.0")
 
     def test_downgrade_requires_explicit_tag(self):
         with self.assertRaisesRegex(ValueError, "exact tag"):
-            _choose_release([{"tag_name": "v1.0.0"}], None, True)
+            _choose_release([{"tag_name": "1.0.0"}], None, True)
 
     def test_rejects_unknown_release_version(self):
         with self.assertRaisesRegex(ValueError, "was not found"):
-            _choose_release([{"tag_name": "v1.0.0"}], "v9.9.9", False)
+            _choose_release([{"tag_name": "1.0.0"}], "9.9.9", False)
 
     def test_reports_when_no_releases_exist(self):
         with patch("src.self_update._stable_releases", return_value=[]):
