@@ -96,6 +96,7 @@ Manage dependencies:
 
 ```bash
 wwp install
+wwp install org.example.my-package
 wwp update
 wwp update my-library
 wwp list
@@ -104,7 +105,7 @@ wwp remove my-library
 
 Project metadata is stored in `project.toml`. Installed dependencies are placed in
 `.wwp/packages/`, and `wwp.lock` records the resolved package sources and Git commits.
-WWPode supports local directory and Git dependencies. To publish the current project, run:
+WWPode supports local directory and Git dependencies, plus direct Registry installation by exact reverse-DNS Package ID. The command `wwp install org.example.my-package` downloads the latest version from the hosted Registry, validates the archive and manifest, installs it under `.wwp/packages/`, and records the Package ID and version in `wwp.lock`. The package's `project.name` is used as its local import name; the Registry lookup always uses `project.id`. To publish the current project, run:
 
 ```bash
 wwp publish
@@ -205,8 +206,7 @@ expression modules, local source-module loading, CLI, and initial WWPode package
 management are implemented. WWPode supports local and Git package dependencies,
 a project manifest, installation, updates, removal, listing, and a lockfile.
 
-Registry publishing through `wwp publish` is implemented. Registry-backed dependency
-installation by Package ID from the WWPode CLI, full async execution, `for`, `case`,
+Registry publishing through `wwp publish` is implemented. Registry-backed installation by Package ID from the WWPode CLI, full async execution, `for`, `case`,
 `match`, return statements, complete type checking, and memory/reference management
 remain future work. The exact language keyword list remains:
 
