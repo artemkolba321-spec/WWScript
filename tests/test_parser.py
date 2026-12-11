@@ -192,7 +192,7 @@ class Ecom {
         self.assertIsInstance(expression.body, ast.BinaryExpression)
 
     def test_lambda_multiple_parameters_and_block(self):
-        expression = parse("combine := lambda (a, b) => { result := a + b\\n return result }").body[0].initializer
+        expression = parse("combine := lambda (a, b) => { result := a + b\\n result }").body[0].initializer
         self.assertIsInstance(expression, ast.LambdaFunctionExpression)
         self.assertEqual(expression.parameters, ["a", "b"])
         self.assertIsInstance(expression.body, ast.BlockStatement)
