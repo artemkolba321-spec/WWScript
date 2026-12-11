@@ -39,7 +39,7 @@ class RuntimeTests(unittest.TestCase):
 
     def test_return_value_from_method(self):
         _, output = self.run_source(
-            "class Calculator { fn answer() { return 42 } }\\n"
+            "class Calculator { fn answer() { return 42 } }\n"
             "calculator := new Calculator()\nio.print(calculator.answer())"
         )
         self.assertEqual(output, ["42"])
