@@ -91,6 +91,9 @@ class Parser:
             return self._import_declaration()
         if self._at("mod"):
             return self._module_declaration()
+        if self._at("abstract") and self.tokens[self.position + 1].value == "class":
+            self._advance()
+            return self._class_declaration(is_abstract=True)
         if self._at("class"):
             return self._class_declaration()
         if self._at("let") or self._at("const"):
