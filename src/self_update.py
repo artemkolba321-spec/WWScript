@@ -99,9 +99,9 @@ def update_tool(version: str | None = None, *, downgrade: bool = False) -> int:
         else:
             print("Warning: this release asset has no published SHA-256 digest.")
 
-        suffix = ".whl" if asset["name"].lower().endswith(".whl") else ".tar.gz"
         with tempfile.TemporaryDirectory(prefix="wwscript-update-") as directory:
-            package_path = Path(directory) / ("wwscript-release" + suffix)
+            # Keep the original wheel filename: pip validates wheel name/version/tags.
+            package_path = Path(directory) / Path(asset["name"]).name
             package_path.write_bytes(archive)
             command = [
                 sys.executable, "-m", "pip", "install",
