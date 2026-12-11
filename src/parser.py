@@ -154,8 +154,10 @@ class Parser:
                     f"Unterminated class body at {token.line}:{token.column}"
                 )
             visibility = "public"
+            has_visibility = False
             if self._at("public") or self._at("private"):
                 visibility = self._advance().value
+                has_visibility = True
             is_abstract_member = bool(self._match("abstract"))
             if self._at("fn"):
                 declaration = self._function_declaration(
@@ -177,9 +179,21 @@ class Parser:
                         f"Expected class field or method, got {current.value!r} "
                         f"at {current.line}:{current.column}"
                     )
+                if not has_visibility:
+                    current = self._current()
+                    raise ParserError(
+                        f"Class field requires 'public' or 'private' at "
+                        f"{current.line}:{current.column}"
+                    )
                 field_name = self._expect_kind("IDENTIFIER", "field name").value
+                self._expect(":")
+                reference_prefix = "^" if self._match("^") else ""
+                field_type = self._expect_kind("IDENTIFIER", "field type").value
                 initializer = self._expression() if self._match("=") else None
-                members.append(ast.ClassField(field_name, initializer, visibility))
+                members.append(ast.ClassField(
+                    field_name, reference_prefix + field_type,
+                    initializer, visibility
+                ))
             current = self._current()
             previous = self.tokens[self.position - 1]
             if (current.kind != "EOF" and current.value != "}"
