@@ -10,6 +10,7 @@ from dataclasses import dataclass
 KEYWORDS = {
     "import", "class", "fn", "const", "let", "mod", "for", "case",
     "match", "new", "if", "elif", "else", "Array", "async", "await",
+    "lambda",
 }
 
 # Longest operators must be checked before their shorter prefixes.
@@ -18,7 +19,7 @@ OPERATORS = (
     "+", "-", "*", "/", "%", "<", ">", "=", "!", "^",
 )
 
-PUNCTUATION = set("{}()[],.:")
+PUNCTUATION = set("{}()[],.:?")
 
 @dataclass(frozen=True)
 class Token:
