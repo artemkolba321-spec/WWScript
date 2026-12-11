@@ -673,7 +673,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("list", help="list declared and installed dependencies")
     commands.add_parser("upgrade", help="upgrade WWPode and WWScript to the latest release")
     downgrade_command = commands.add_parser("downgrade", help="choose another WWPode/WWScript release")
-    downgrade_command.add_argument("version", nargs="?", help="release version to install")
+    downgrade_command.add_argument("version", help="exact Git tag to install, including the leading v (example: v1.2.0)")
     return parser
 
 
