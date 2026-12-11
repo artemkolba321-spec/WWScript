@@ -219,8 +219,8 @@ class Ecom {
     def test_oop_class_members_and_legacy_inheritance(self):
         tree = parse("""
 class Dog legacy Animal {
-    public name = "Buddy"
-    private age = 3
+    public name: ^str = "Buddy"
+    private age: i8 = 3
     public fn speak() { this.name }
 }
 """)
