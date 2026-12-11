@@ -14,7 +14,7 @@ from .parser import ParserError, parse
 from .runtime import BackendError, Interpreter, WWSRuntimeError
 from .self_update import update_tool
 
-VERSION = "0.1.0"
+VERSION = "0.2.1"
 
 
 def _read_source(path_text: str) -> tuple[Path, str]:
