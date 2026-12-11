@@ -25,7 +25,7 @@ except ModuleNotFoundError:  # Python 3.10
     import tomli as tomllib
 
 
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 PROJECT_ID_PATTERN = r"[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z][A-Za-z0-9-]*)+"
 PACKAGE_NAME_PATTERN = r"[A-Za-z0-9][A-Za-z0-9_-]*"
 
