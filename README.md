@@ -161,7 +161,7 @@ Language syntax is defined by the project author; keywords are not renamed or ex
 ## Current keyword list
 
 ```text
-import class fn const let mod for case match new if elif else Array async await lambda
+import class fn const let mod for case match new if elif else Array async await lambda legacy public private abstract
 ```
 
 ## Run tests
@@ -195,6 +195,68 @@ status := age >= 18
 ```
 
 Only the selected branch of a conditional expression is evaluated. Existing `fn` declarations and `=>` callback syntax remain supported.
+
+
+## Object-oriented programming
+
+WWScript classes support constructors, fields, methods, access control, inheritance,
+method overriding, and abstract classes.
+
+- Declare a constructor as `fn Init(...)` (capital `I`). Create instances with
+  `new ClassName(...)`.
+- Declare fields with `public` or `private`. A field without an initializer starts
+  as `null`.
+- Use `this.field` to read or assign a field from an instance method.
+- Inheritance uses `class Child legacy Parent`.
+- Methods are public by default; prefix a method with `private` to restrict it to
+  methods of the class that declares it. Private fields follow the same rule.
+- A child class overrides an inherited method by declaring a method with the same name.
+  Calls resolve to the most-derived implementation (dynamic dispatch).
+- Abstract classes use `abstract class`; abstract methods use
+  `abstract fn methodName(...)` without a body. A concrete subclass must implement
+  every inherited abstract method before it can be instantiated.
+- WWScript intentionally has no `protected`, `super`, or static class members.
+
+Example:
+
+```wws
+class Animal {
+    public name
+
+    fn Init(name) {
+        this.name = name
+    }
+
+    fn speak() {
+        io.print(this.name)
+    }
+}
+
+class Dog legacy Animal {
+    fn speak() {
+        io.print("Woof!")
+    }
+}
+
+dog := new Dog("Buddy")
+dog.speak()
+```
+
+Abstract class example:
+
+```wws
+abstract class Shape {
+    abstract fn area()
+}
+
+class Square legacy Shape {
+    public side = 4
+
+    fn area() {
+        this.side * this.side
+    }
+}
+```
 
 ## Modules
 
