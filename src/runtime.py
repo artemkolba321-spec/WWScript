@@ -251,6 +251,10 @@ class WWSClass:
             current = current.parent
         for owner in reversed(lineage):
             for name, field in owner.fields.items():
+                instance.fields[name] = None
+                instance.field_owners[name] = owner
+        for owner in reversed(lineage):
+            for name, field in owner.fields.items():
                 value = None
                 if field.initializer is not None:
                     local = Environment(owner.closure)
@@ -266,7 +270,6 @@ class WWSClass:
                         else:
                             self.interpreter.environment = previous
                 instance.fields[name] = value
-                instance.field_owners[name] = owner
         constructor = self._find_method("Init")
         if constructor is None:
             if arguments:
@@ -743,15 +746,20 @@ class Interpreter:
                         f"Unsupported member in class {node.name!r}"
                     )
             if parent is not None:
-                inherited_names = set(parent.fields) | set(parent.methods)
-                for name in inherited_names:
-                    if name in fields or name in methods:
-                        # Overrides are valid for methods, but fields cannot be redeclared.
-                        if name in fields or name in parent.fields:
-                            if name in fields:
-                                raise WWSRuntimeError(
-                                    f"Field {name!r} cannot be redeclared in subclass {node.name!r}"
-                                )
+                for name in parent.fields:
+                    if name in fields:
+                        raise WWSRuntimeError(
+                            f"Field {name!r} cannot be redeclared in subclass {node.name!r}"
+                        )
+                    if name in methods:
+                        raise WWSRuntimeError(
+                            f"Method {name!r} cannot replace inherited field in subclass {node.name!r}"
+                        )
+                for name in parent.methods:
+                    if name in fields:
+                        raise WWSRuntimeError(
+                            f"Field {name!r} cannot replace inherited method in subclass {node.name!r}"
+                        )
             class_value = WWSClass(
                 node.name, fields, methods, self, self.environment,
                 parent, node.is_abstract
