@@ -6,6 +6,7 @@
     { "include": "#strings" },
     { "include": "#numbers" },
     { "include": "#keywords" },
+    { "include": "#thisKeyword" },
     { "include": "#constants" },
     { "include": "#functions" },
     { "include": "#operators" },
@@ -55,7 +56,15 @@
     },
     "keywords": {
       "name": "keyword.control.wwscript",
-      "match": "\\b(import|class|fn|const|let|mod|for|case|match|new|if|elif|else|Array|async|await)\\b"
+      "match": "\\b(import|class|fn|const|let|mod|for|case|match|new|if|elif|else|Array|async|await|legacy|public|private|abstract|return)\\b"
+    },
+    "thisKeyword": {
+      "patterns": [
+        {
+          "name": "variable.language.wwscript",
+          "match": "\\bthis\\b"
+        }
+      ]
     },
     "constants": {
       "patterns": [
