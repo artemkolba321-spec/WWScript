@@ -97,6 +97,8 @@ Manage dependencies:
 ```bash
 wwp install
 wwp install org.example.my-package
+wwp publish
+wwp republish
 wwp update
 wwp update my-library
 wwp list
@@ -116,8 +118,12 @@ You can override the Registry URL with `WWP_REGISTRY_URL` or pass `--registry` f
 command. It validates `project.toml` and the configured entry file, creates a `.wwp` ZIP
 archive (excluding `.git`, `.wwp`, virtual environments, caches, and `node_modules`), and
 uploads it to `POST /api/packages`. The Registry validates the package and makes a successful
-publication immediately public. For local development, set `WWP_REGISTRY_URL` to your local
-server address. Author authentication is not yet implemented.
+publication immediately public. If you need to upload changed files without incrementing
+`project.version`, run `wwp republish`; it replaces the archive for the same Package ID
+and version. The Registry accepts this replacement only when that exact version already
+exists. Ordinary `wwp publish` continues to reject duplicate ID/version pairs. For local
+development, set `WWP_REGISTRY_URL` to your local server address. Author authentication
+is not yet implemented.
 
 ## Visual Studio Code
 
@@ -206,7 +212,7 @@ expression modules, local source-module loading, CLI, and initial WWPode package
 management are implemented. WWPode supports local and Git package dependencies,
 a project manifest, installation, updates, removal, listing, and a lockfile.
 
-Registry publishing through `wwp publish` and direct Registry installation by Package ID through `wwp install <package-id>` are implemented. Full async execution, `for`, `case`, `match`, return statements, complete type checking, and memory/reference management remain future work. The exact language keyword list remains:
+Registry publishing through `wwp publish`, replacing an existing publication through `wwp republish`, and direct Registry installation by Package ID through `wwp install <package-id>` are implemented. Full async execution, `for`, `case`, `match`, return statements, complete type checking, and memory/reference management remain future work. The exact language keyword list remains:
 
 ```text
 import class fn const let mod for case match new if elif else Array async await
