@@ -38,6 +38,26 @@ class RuntimeTests(unittest.TestCase):
         )
         self.assertEqual(output, ["yes"])
 
+    def test_lambda_expression_and_call(self):
+        _, output = self.run_source("square := lambda x => x * x\\nio.print(square(5))")
+        self.assertEqual(output, ["25"])
+
+    def test_lambda_multiple_parameters(self):
+        _, output = self.run_source("add := lambda (a, b) => a + b\\nio.print(add(3, 4))")
+        self.assertEqual(output, ["7"])
+
+    def test_lambda_block_body(self):
+        _, output = self.run_source("double := lambda (x) => { result := x * 2\\n return result }\\nio.print(double(6))")
+        self.assertEqual(output, ["12"])
+
+    def test_ternary_evaluates_only_selected_branch(self):
+        _, output = self.run_source('value := 10 > 5 ? "yes" : missingName\\nio.print(value)')
+        self.assertEqual(output, ["yes"])
+
+    def test_multiline_ternary_runtime(self):
+        _, output = self.run_source('value := false\\n    ? "yes"\\n    : "no"\\nio.print(value)')
+        self.assertEqual(output, ["no"])
+
     def test_array_foreach(self):
         _, output = self.run_source(
             'const values = {1, 2, 3}\n'
