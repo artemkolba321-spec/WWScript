@@ -29,7 +29,7 @@ class SelfUpdateTests(unittest.TestCase):
 
     def test_rejects_unknown_release_version(self):
         with self.assertRaisesRegex(ValueError, "was not found"):
-            _choose_release([{"tag_name": "v1.0.0"}], "9.9.9", False)
+            _choose_release([{"tag_name": "v1.0.0"}], "v9.9.9", False)
 
     def test_reports_when_no_releases_exist(self):
         with patch("src.self_update._stable_releases", return_value=[]):
