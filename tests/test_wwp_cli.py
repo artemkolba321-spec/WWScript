@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import tempfile
+import zipfile
 import unittest
 from unittest.mock import MagicMock, patch
 from pathlib import Path
@@ -10,6 +11,7 @@ from src.wwp_cli import (
     add_dependency,
     init_project,
     install_dependencies,
+    install_registry_package,
     list_dependencies,
     publish_package,
     remove_dependency,
@@ -150,6 +152,61 @@ class WWPodeCLITests(unittest.TestCase):
                 result = publish_package(target, "https://registry.example")
             self.assertEqual(result, 1)
             self.assertIn("entry file", errors.getvalue())
+
+
+    def test_install_registry_package_by_exact_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = Path(directory) / "app"
+            self.assertEqual(init_project(str(app)), 0)
+            archive_buffer = io.BytesIO()
+            with zipfile.ZipFile(archive_buffer, "w") as archive:
+                archive.writestr(
+                    "project.toml",
+                    '[project]\\nid = "org.example.cool-lib"\\nname = "cool-lib"\\nversion = "1.2.3"\\nentry = "main.wws"\\n\\n[dependencies]\\n',
+                )
+                archive.writestr("main.wws", 'fn hello() { "hello" }')
+            response = MagicMock()
+            response.__enter__.return_value = response
+            response.read.return_value = archive_buffer.getvalue()
+            with patch("src.wwp_cli.urllib.request.urlopen", return_value=response) as urlopen:
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    result = install_registry_package(
+                        "org.example.cool-lib", app, "https://registry.example"
+                    )
+            self.assertEqual(result, 0)
+            self.assertEqual(
+                urlopen.call_args.args[0],
+                "https://registry.example/api/packages/org.example.cool-lib/download",
+            )
+            installed = app / ".wwp" / "packages" / "cool-lib"
+            self.assertTrue((installed / "main.wws").is_file())
+            lock = json.loads((app / "wwp.lock").read_text(encoding="utf-8"))
+            self.assertEqual(lock["packages"]["cool-lib"]["id"], "org.example.cool-lib")
+            self.assertEqual(lock["packages"]["cool-lib"]["version"], "1.2.3")
+            self.assertIn("import cool-lib", output.getvalue())
+
+    def test_install_registry_rejects_mismatched_package_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = Path(directory) / "app"
+            self.assertEqual(init_project(str(app)), 0)
+            archive_buffer = io.BytesIO()
+            with zipfile.ZipFile(archive_buffer, "w") as archive:
+                archive.writestr(
+                    "project.toml",
+                    '[project]\\nid = "org.example.other"\\nname = "other"\\nversion = "1.0.0"\\nentry = "main.wws"\\n',
+                )
+                archive.writestr("main.wws", "")
+            response = MagicMock()
+            response.__enter__.return_value = response
+            response.read.return_value = archive_buffer.getvalue()
+            with patch("src.wwp_cli.urllib.request.urlopen", return_value=response):
+                errors = io.StringIO()
+                with contextlib.redirect_stderr(errors):
+                    result = install_registry_package("org.example.requested", app)
+            self.assertEqual(result, 1)
+            self.assertIn("does not match", errors.getvalue())
+            self.assertFalse((app / ".wwp" / "packages" / "other").exists())
 
     def test_install_with_no_dependencies_creates_lockfile(self):
         with tempfile.TemporaryDirectory() as directory:
