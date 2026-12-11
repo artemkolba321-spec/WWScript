@@ -148,6 +148,7 @@ class NewExpression:
 class ClassField:
     """A class field with an optional initializer and access visibility."""
     name: str
+    type_annotation: str
     initializer: Any = None
     visibility: str = "public"
 
