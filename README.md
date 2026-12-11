@@ -206,9 +206,7 @@ expression modules, local source-module loading, CLI, and initial WWPode package
 management are implemented. WWPode supports local and Git package dependencies,
 a project manifest, installation, updates, removal, listing, and a lockfile.
 
-Registry publishing through `wwp publish` is implemented. Registry-backed installation by Package ID from the WWPode CLI, full async execution, `for`, `case`,
-`match`, return statements, complete type checking, and memory/reference management
-remain future work. The exact language keyword list remains:
+Registry publishing through `wwp publish` and direct Registry installation by Package ID through `wwp install <package-id>` are implemented. Full async execution, `for`, `case`, `match`, return statements, complete type checking, and memory/reference management remain future work. The exact language keyword list remains:
 
 ```text
 import class fn const let mod for case match new if elif else Array async await
