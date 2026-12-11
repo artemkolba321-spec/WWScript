@@ -17,6 +17,8 @@ import urllib.parse
 import zipfile
 from pathlib import Path
 
+from .self_update import update_tool
+
 try:
     import tomllib
 except ModuleNotFoundError:  # Python 3.10
@@ -669,6 +671,9 @@ def build_parser() -> argparse.ArgumentParser:
     update_command = commands.add_parser("update", help="update dependencies to their selected refs")
     update_command.add_argument("name", nargs="?", help="optional dependency name")
     commands.add_parser("list", help="list declared and installed dependencies")
+    commands.add_parser("upgrade", help="upgrade WWPode and WWScript to the latest release")
+    downgrade_command = commands.add_parser("downgrade", help="choose another WWPode/WWScript release")
+    downgrade_command.add_argument("version", nargs="?", help="release version to install")
     return parser
 
 
@@ -701,6 +706,10 @@ def main(argv: list[str] | None = None) -> int:
         return install_dependencies(update=True, only=options.name)
     if options.command == "list":
         return list_dependencies()
+    if options.command == "upgrade":
+        return update_tool()
+    if options.command == "downgrade":
+        return update_tool(options.version, downgrade=True)
     parser.print_help()
     return 0
 
