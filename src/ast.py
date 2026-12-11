@@ -128,9 +128,11 @@ class ModuleDeclaration:
 
 @dataclass
 class ClassDeclaration:
-    """A class declaration containing a block of members and methods."""
+    """A class declaration with optional inheritance and abstract status."""
     name: str
     body: BlockStatement
+    parent_name: str | None = None
+    is_abstract: bool = False
 
 
 @dataclass
