@@ -40,13 +40,16 @@ def _choose_release(releases: list[dict], version: str | None, interactive: bool
             "No stable GitHub Releases found. Publish a release with a .whl or .tar.gz asset first."
         )
     if version is not None:
-        if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?", version):
-            raise ValueError("Downgrade version must be the exact tag name without a leading 'v' (example: 1.2.0)")
+        # Accept both v1.2.0 and 1.2.0, matching the repository's tag spelling.
+        normalized_version = version[1:] if version[:1].lower() == "v" else version
+        if not re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?", normalized_version):
+            raise ValueError("Downgrade version must look like 1.2.0 or v1.2.0")
         for release in releases:
-            if str(release.get("tag_name", "")) == version:
+            tag = str(release.get("tag_name", "")).removeprefix("v").removeprefix("V")
+            if tag == normalized_version:
                 return release
         available = ", ".join(str(item.get("tag_name")) for item in releases)
-        raise ValueError(f"Tag {version!r} was not found. Available tags: {available}")
+        raise ValueError(f"Version {normalized_version!r} was not found. Available versions: {available}")
     if interactive:
         raise ValueError("Specify the exact tag to install, for example: downgrade 1.2.0")
     return releases[0]
