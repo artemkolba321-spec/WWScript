@@ -1,7 +1,9 @@
 import contextlib
 import io
+import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from src.wwp_cli import (
@@ -9,6 +11,7 @@ from src.wwp_cli import (
     init_project,
     install_dependencies,
     list_dependencies,
+    publish_package,
     remove_dependency,
 )
 from src.parser import parse
@@ -109,6 +112,44 @@ class WWPodeCLITests(unittest.TestCase):
                 "library",
                 (app / "project.toml").read_text(encoding="utf-8"),
             )
+
+
+    def test_publish_uploads_project_archive_to_registry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "demo"
+            self.assertEqual(init_project(str(target)), 0)
+            (target / ".wwp").mkdir()
+            (target / ".wwp" / "ignored.txt").write_text("private", encoding="utf-8")
+            response = unittest.mock.MagicMock()
+            response.__enter__.return_value = response
+            response.read.return_value = json.dumps({
+                "package": {"downloadUrl": "/api/packages/com.example.demo/download"}
+            }).encode("utf-8")
+
+            with patch("src.wwp_cli.urllib.request.urlopen", return_value=response) as urlopen:
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    result = publish_package(target, "https://registry.example")
+
+            self.assertEqual(result, 0)
+            request = urlopen.call_args.args[0]
+            self.assertEqual(request.full_url, "https://registry.example/api/packages")
+            self.assertIn(b'filename="package.wwp"', request.data)
+            self.assertIn(b"project.toml", request.data)
+            self.assertIn(b"main.wws", request.data)
+            self.assertNotIn(b"ignored.txt", request.data)
+            self.assertIn("published com.example.demo@0.1.0", output.getvalue())
+
+    def test_publish_rejects_missing_entry_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "demo"
+            self.assertEqual(init_project(str(target)), 0)
+            (target / "main.wws").unlink()
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                result = publish_package(target, "https://registry.example")
+            self.assertEqual(result, 1)
+            self.assertIn("entry file", errors.getvalue())
 
     def test_install_with_no_dependencies_creates_lockfile(self):
         with tempfile.TemporaryDirectory() as directory:
