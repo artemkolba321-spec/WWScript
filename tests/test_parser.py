@@ -185,6 +185,29 @@ class Ecom {
         self.assertIsInstance(callback, ast.ArrowFunctionExpression)
         self.assertEqual(callback.parameters, ["item"])
 
+    def test_lambda_single_parameter_expression(self):
+        expression = parse("square := lambda x => x * x").body[0].initializer
+        self.assertIsInstance(expression, ast.LambdaFunctionExpression)
+        self.assertEqual(expression.parameters, ["x"])
+        self.assertIsInstance(expression.body, ast.BinaryExpression)
+
+    def test_lambda_multiple_parameters_and_block(self):
+        expression = parse("combine := lambda (a, b) => { result := a + b\\n return result }").body[0].initializer
+        self.assertIsInstance(expression, ast.LambdaFunctionExpression)
+        self.assertEqual(expression.parameters, ["a", "b"])
+        self.assertIsInstance(expression.body, ast.BlockStatement)
+
+    def test_ternary_expression(self):
+        expression = parse("result := ready ? 1 : 2").body[0].initializer
+        self.assertIsInstance(expression, ast.ConditionalExpression)
+        self.assertEqual(expression.test.name, "ready")
+
+    def test_multiline_ternary_expression(self):
+        expression = parse("result := ready\\n    ? firstValue\\n    : secondValue").body[0].initializer
+        self.assertIsInstance(expression, ast.ConditionalExpression)
+        self.assertEqual(expression.consequent.name, "firstValue")
+        self.assertEqual(expression.alternate.name, "secondValue")
+
     def test_unexpected_token(self):
         with self.assertRaises(ParserError):
             parse("let = 3")
