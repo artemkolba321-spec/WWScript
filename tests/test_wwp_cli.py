@@ -207,7 +207,7 @@ class WWPodeCLITests(unittest.TestCase):
             lock = json.loads((app / "wwp.lock").read_text(encoding="utf-8"))
             self.assertEqual(lock["packages"]["cool-lib"]["id"], "org.example.cool-lib")
             self.assertEqual(lock["packages"]["cool-lib"]["version"], "1.2.3")
-            self.assertIn("import cool-lib", output.getvalue())
+            self.assertIn("import cool_lib", output.getvalue())
 
     def test_install_registry_rejects_mismatched_package_id(self):
         with tempfile.TemporaryDirectory() as directory:
