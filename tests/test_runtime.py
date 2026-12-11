@@ -33,14 +33,14 @@ class RuntimeTests(unittest.TestCase):
 
     def test_return_value_from_function(self):
         _, output = self.run_source(
-            "fn answer() { return 42\\n io.print(99) }\\nio.print(answer())"
+            "fn answer() { return 42\n io.print(99) }\nio.print(answer())"
         )
         self.assertEqual(output, ["42"])
 
     def test_return_value_from_method(self):
         _, output = self.run_source(
             "class Calculator { fn answer() { return 42 } }\\n"
-            "calculator := new Calculator()\\nio.print(calculator.answer())"
+            "calculator := new Calculator()\nio.print(calculator.answer())"
         )
         self.assertEqual(output, ["42"])
 
