@@ -12,6 +12,7 @@ from .lexer import LexerError
 from .linter import lint
 from .parser import ParserError, parse
 from .runtime import BackendError, Interpreter, WWSRuntimeError
+from .self_update import update_tool
 
 VERSION = "0.1.0"
 
@@ -95,6 +96,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     explain_command.add_argument("code", help="diagnostic code, for example WWS-SYN-001")
 
+    commands.add_parser("upgrade", help="upgrade WWScript and WWPode to the latest release")
+    downgrade_command = commands.add_parser("downgrade", help="choose another WWScript/WWPode release")
+    downgrade_command.add_argument("version", nargs="?", help="release version to install")
+
     return parser
 
 
@@ -119,6 +124,10 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(format_guide(guide))
         return 0
+    if options.command == "upgrade":
+        return update_tool()
+    if options.command == "downgrade":
+        return update_tool(options.version, downgrade=True)
 
     parser.print_help()
     return 0
