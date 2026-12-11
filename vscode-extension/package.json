@@ -2,7 +2,7 @@
   "name": "wwscript-language",
   "displayName": "WWScript",
   "description": "Language support for WWScript (.wws) files.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "artemkolba321-spec",
   "license": "GPL-3.0-only",
   "engines": {
