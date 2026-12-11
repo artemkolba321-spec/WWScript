@@ -34,6 +34,8 @@ class FunctionDeclaration:
     parameters: list[str]
     body: BlockStatement
     is_async: bool = False
+    visibility: str = "public"
+    is_abstract: bool = False
 
 
 @dataclass
