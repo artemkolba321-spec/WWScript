@@ -138,3 +138,26 @@ class NewExpression:
     """Explicit object construction, e.g. new Ecom or new Ecom()."""
     callee: Any
     arguments: list[Any] = field(default_factory=list)
+
+
+@dataclass
+class ClassField:
+    """A class field with an optional initializer and access visibility."""
+    name: str
+    initializer: Any = None
+    visibility: str = "public"
+
+
+@dataclass
+class ClassMethod:
+    """A class method, optionally abstract, with access visibility."""
+    declaration: FunctionDeclaration
+    visibility: str = "public"
+    is_abstract: bool = False
+
+
+@dataclass
+class AssignmentExpression:
+    """Assignment to a variable or object member."""
+    target: Any
+    value: Any
