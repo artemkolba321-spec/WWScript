@@ -63,7 +63,7 @@ wws upgrade
 wwp upgrade
 ```
 
-Choose another published toolchain release (interactive list, or pass a version such as `0.1.0`):
+Choose another published toolchain release (interactive list, or pass a version such as `0.1.0` or `v0.1.0`):
 
 ```bash
 wws downgrade
@@ -72,7 +72,9 @@ wwp downgrade
 wwp downgrade 0.1.0
 ```
 
-These commands update the installed WWScript/WWPode command-line tools from assets attached to stable GitHub Releases in this repository. They do not update project dependencies; `wwp update` remains the dependency-update command. Releases must include an installable `.whl` or `.tar.gz` asset. If GitHub publishes a SHA-256 digest, the updater verifies it before installation.
+These commands update the installed WWScript/WWPode command-line tools from assets attached to stable GitHub Releases in this repository. The `wws` and `wwp` commands are shipped in the same Python distribution, so upgrading either command updates both. Downgrade accepts version numbers with or without a leading `v`. These commands do not update project dependencies; `wwp update` remains the dependency-update command. Releases need an installable `.whl` or `.tar.gz` asset. If GitHub publishes a SHA-256 digest, the updater verifies it before installation.
+
+The latest published release is **0.2.2**: [GitHub Releases](https://github.com/artemkolba321-spec/WWScript/releases).
 
 Look up a diagnostic code without an internet connection:
 
@@ -314,12 +316,19 @@ language style and coding-rules document, not a command-line executable.
 ## Status
 
 The lexer, parser, tree-walking runtime, standard modules, native SQLite and regular
-expression modules, local source-module loading, CLI, and initial WWPode package
-management are implemented. WWPode supports local and Git package dependencies,
-a project manifest, installation, updates, removal, listing, and a lockfile.
+expression modules, local source-module loading, CLI, function and method return
+statements, and initial WWPode package management are implemented. WWPode supports
+local and Git package dependencies, a project manifest, installation, updates,
+removal, listing, and a lockfile.
 
-Registry publishing through `wwp publish`, replacing an existing publication through `wwp republish`, and direct Registry installation by Package ID through `wwp install <package-id>` are implemented. Full async execution, `for`, `case`, `match`, return statements, complete type checking, and memory/reference management remain future work. The exact language keyword list remains:
+Registry publishing through `wwp publish`, replacing an existing publication through
+`wwp republish`, and direct Registry installation by Package ID through
+`wwp install <package-id>` are implemented. Full async execution, `for`, `case`,
+`match`, complete type checking, and memory/reference management remain future work.
+The current keyword list includes:
 
 ```text
-import class fn const let mod for case match new if elif else Array async await
+import class fn const let mod for case match new if elif else Array async await lambda legacy public private abstract return
 ```
+
+`this` is also available inside instance methods to access the current object.
