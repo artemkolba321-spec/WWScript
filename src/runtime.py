@@ -168,7 +168,7 @@ class WWSObject:
             return self.fields[name]
 
         def bound(*arguments):
-            declaration = member.declaration
+            declaration = member
             if len(arguments) != len(declaration.parameters):
                 raise WWSRuntimeError(
                     f"Method {name!r} expects {len(declaration.parameters)} "
@@ -727,8 +727,8 @@ class Interpreter:
                             f"Duplicate class member {member.name!r} in {node.name!r}"
                         )
                     fields[member.name] = member
-                elif isinstance(member, ast.ClassMethod):
-                    name = member.declaration.name
+                elif isinstance(member, ast.FunctionDeclaration):
+                    name = member.name
                     if name in fields or name in methods:
                         raise WWSRuntimeError(
                             f"Duplicate class member {name!r} in {node.name!r}"
