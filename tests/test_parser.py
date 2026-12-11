@@ -240,7 +240,7 @@ abstract class Shape {
 """).body[0]
         self.assertTrue(declaration.is_abstract)
         self.assertTrue(declaration.body.body[0].is_abstract)
-        self.assertIsNone(declaration.body.body[0].declaration.body)
+        self.assertIsNone(declaration.body.body[0].body)
 
     def test_this_member_assignment(self):
         assignment = parse("this.name = value").body[0].expression
