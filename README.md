@@ -105,7 +105,7 @@ wwp remove my-library
 
 Project metadata is stored in `project.toml`. Installed dependencies are placed in
 `.wwp/packages/`, and `wwp.lock` records the resolved package sources and Git commits.
-WWPode supports local directory and Git dependencies, plus direct Registry installation by exact reverse-DNS Package ID. The command `wwp install org.example.my-package` downloads the latest version from the hosted Registry, validates the archive and manifest, installs it under `.wwp/packages/`, and records the Package ID and version in `wwp.lock`. The package's `project.name` is used as its local import name; the Registry lookup always uses `project.id`. To publish the current project, run:
+WWPode supports local directory and Git dependencies, plus direct Registry installation by exact reverse-DNS Package ID. The command `wwp install org.example.my-package` downloads the latest version from the hosted Registry, validates the archive and manifest, installs it under `.wwp/packages/`, and records the Package ID and version in `wwp.lock`. The local import directory uses the final segment of the Package ID; the human-readable `project.name` remains display metadata only. Registry lookup always uses the exact `project.id`. To publish the current project, run:
 
 ```bash
 wwp publish
