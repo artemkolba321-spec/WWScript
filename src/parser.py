@@ -214,6 +214,11 @@ class Parser:
             self._advance()
             right = self._expression(precedence + 1)
             left = ast.BinaryExpression(left, operator, right)
+        if min_precedence == 1 and self._match("?"):
+            consequent = self._expression()
+            self._expect(":")
+            alternate = self._expression()
+            left = ast.ConditionalExpression(left, consequent, alternate)
         return left
 
     def _unary(self):
@@ -349,6 +354,20 @@ class Parser:
 
     def _primary(self):
         token = self._current()
+        if self._match("lambda"):
+            parameters = []
+            if self._match("("):
+                if not self._at(")"):
+                    while True:
+                        parameters.append(self._expect_kind("IDENTIFIER", "lambda parameter").value)
+                        if not self._match(","):
+                            break
+                self._expect(")")
+            else:
+                parameters.append(self._expect_kind("IDENTIFIER", "lambda parameter").value)
+            self._expect("=>")
+            body = self._block() if self._at("{") else self._expression()
+            return ast.LambdaFunctionExpression(parameters, body)
         if self._match("new"):
             class_token = self._expect_kind("IDENTIFIER", "class name after 'new'")
             callee = ast.Identifier(class_token.value)
