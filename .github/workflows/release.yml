@@ -2,13 +2,17 @@ name: Build and publish release
 
 on:
   push:
+    branches:
+      - main
+    paths:
+      - pyproject.toml
     tags:
       - '*.*.*'
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing version tag (for example 0.2.0)"
-        required: true
+        description: "Version tag to publish (for example 0.2.1)"
+        required: false
         type: string
 
 permissions:
@@ -18,22 +22,40 @@ jobs:
   build-and-release:
     runs-on: ubuntu-latest
     steps:
-      - name: Validate release tag
+      - name: Determine release version
         id: version
         env:
           INPUT_TAG: ${{ github.event.inputs.tag }}
           REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${INPUT_TAG:-$REF_NAME}"
+          if [[ "$EVENT_NAME" == "push" && "$REF_NAME" == "main" ]]; then
+            TAG="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              echo "Release $TAG already exists; bump [project].version to a new version." >&2
+              exit 1
+            fi
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag "$TAG" "$GITHUB_SHA"
+            git push origin "$TAG"
+          else
+            TAG="${INPUT_TAG:-$REF_NAME}"
+          fi
           if [[ ! "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
             echo "Invalid version tag: $TAG (expected 1.2.3)" >&2
             exit 1
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-      - name: Check out tagged source
+      - name: Check out release source
         uses: actions/checkout@v4
+        if: ${{ github.event_name != 'push' || github.ref_type == 'tag' }}
         with:
           ref: ${{ steps.version.outputs.tag }}
+      - name: Keep main commit for version-bump releases
+        if: ${{ github.event_name == 'push' && github.ref_type == 'branch' }}
+        run: echo "Building release from the version-bump commit $GITHUB_SHA."
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
