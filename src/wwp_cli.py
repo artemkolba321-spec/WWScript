@@ -432,7 +432,7 @@ def publish_package(
 ) -> int:
     """Validate, archive, and publish the current project to a WWPode Registry."""
     project_dir = (project_dir or Path.cwd()).expanduser().resolve()
-    registry_url = (registry_url or os.environ.get("WWP_REGISTRY_URL") or "http://localhost:3000").rstrip("/")
+    registry_url = (registry_url or os.environ.get("WWP_REGISTRY_URL") or "https://wwpode.onrender.com").rstrip("/")
 
     try:
         manifest = _read_manifest(project_dir)
