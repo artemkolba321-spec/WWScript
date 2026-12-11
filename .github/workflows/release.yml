@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - pyproject.toml
+      - .github/workflows/release.yml
     tags:
       - '*.*.*'
   workflow_dispatch:
@@ -22,6 +23,8 @@ jobs:
   build-and-release:
     runs-on: ubuntu-latest
     steps:
+      - name: Check out source
+        uses: actions/checkout@v4
       - name: Determine release version
         id: version
         env:
