@@ -32,6 +32,11 @@ class BackendError(Exception):
     """An unexpected Python-side failure in the interpreter backend."""
 
 
+class _ReturnSignal(Exception):
+    def __init__(self, value):
+        self.value = value
+
+
 class Environment:
     def __init__(self, parent: Environment | None = None):
         self.parent = parent
@@ -82,7 +87,10 @@ class UserFunction:
         local = Environment(self.closure)
         for name, value in zip(params, arguments):
             local.define(name, value)
-        return self.interpreter._execute_block(self.declaration.body, local)
+        try:
+            return self.interpreter._execute_block(self.declaration.body, local)
+        except _ReturnSignal as signal:
+            return signal.value
 
 
 class ArrowFunction:
@@ -100,7 +108,10 @@ class ArrowFunction:
         local = Environment(self.closure)
         for name, value in zip(params, arguments):
             local.define(name, value)
-        return self.interpreter._execute_block(self.declaration.body, local)
+        try:
+            return self.interpreter._execute_block(self.declaration.body, local)
+        except _ReturnSignal as signal:
+            return signal.value
 
 
 class LambdaFunction:
@@ -122,7 +133,10 @@ class LambdaFunction:
             local.define(name, value)
         body = self.declaration.body
         if isinstance(body, ast.BlockStatement):
-            return self.interpreter._execute_block(body, local)
+            try:
+                return self.interpreter._execute_block(body, local)
+            except _ReturnSignal as signal:
+                return signal.value
         previous = getattr(self.interpreter, "environment", None)
         self.interpreter.environment = local
         try:
@@ -183,7 +197,10 @@ class WWSObject:
             local.define("__wws_class__", owner)
             for parameter, value in zip(declaration.parameters, arguments):
                 local.define(parameter, value)
-            return owner.interpreter._execute_block(declaration.body, local)
+            try:
+                return owner.interpreter._execute_block(declaration.body, local)
+            except _ReturnSignal as signal:
+                return signal.value
 
         return bound
 
@@ -729,6 +746,9 @@ class Interpreter:
                 self.environment = previous
 
     def _execute(self, node):
+        if isinstance(node, ast.ReturnStatement):
+            raise _ReturnSignal(self._evaluate(node.value))
+
         if isinstance(node, ast.ImportDeclaration):
             for path in node.paths:
                 module = self._builtin_module(path)
