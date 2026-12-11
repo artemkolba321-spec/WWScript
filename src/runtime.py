@@ -103,6 +103,40 @@ class ArrowFunction:
         return self.interpreter._execute_block(self.declaration.body, local)
 
 
+class LambdaFunction:
+    """Callable value created by the explicit lambda keyword."""
+
+    def __init__(self, declaration, closure, interpreter):
+        self.declaration = declaration
+        self.closure = closure
+        self.interpreter = interpreter
+
+    def __call__(self, *arguments):
+        parameters = self.declaration.parameters
+        if len(arguments) != len(parameters):
+            raise WWSRuntimeError(
+                f"Lambda expects {len(parameters)} argument(s), got {len(arguments)}"
+            )
+        local = Environment(self.closure)
+        for name, value in zip(parameters, arguments):
+            local.define(name, value)
+        body = self.declaration.body
+        if isinstance(body, ast.BlockStatement):
+            return self.interpreter._execute_block(body, local)
+        previous = getattr(self.interpreter, "environment", None)
+        self.interpreter.environment = local
+        try:
+            return self.interpreter._evaluate(body)
+        finally:
+            if previous is None:
+                try:
+                    del self.interpreter.environment
+                except AttributeError:
+                    pass
+            else:
+                self.interpreter.environment = previous
+
+
 class WWSObject:
     def __init__(self, class_value):
         self.class_value = class_value
@@ -898,6 +932,13 @@ class Interpreter:
 
         if isinstance(node, ast.ArrowFunctionExpression):
             return ArrowFunction(node, self.environment, self)
+
+        if isinstance(node, ast.LambdaFunctionExpression):
+            return LambdaFunction(node, self.environment, self)
+
+        if isinstance(node, ast.ConditionalExpression):
+            branch = node.consequent if self._evaluate(node.test) else node.alternate
+            return self._evaluate(branch)
 
         if isinstance(node, ast.UnaryExpression):
             value = self._evaluate(node.argument)
