@@ -1,7 +1,0 @@
-[project]
-id = "com.example.my-project"
-name = "my-project"
-version = "0.1.0"
-entry = "main.wws"
-
-[dependencies]
