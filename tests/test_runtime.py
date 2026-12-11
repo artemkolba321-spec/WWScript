@@ -182,6 +182,70 @@ class RuntimeTests(unittest.TestCase):
             ))
         self.assertEqual(output, ["hello from module"])
 
+    def test_imports_module_exported_by_installed_package(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            packages_dir = Path(directory) / ".wwp" / "packages"
+            package_root = packages_dir / "my-project"
+            source_dir = package_root / "src"
+            source_dir.mkdir(parents=True)
+            (package_root / "project.toml").write_text(
+                '[project]\n'
+                'id = "com.example.my-project"\n'
+                'name = "my-project"\n'
+                'version = "1.0.0"\n'
+                'entry = "src/package.wws"\n',
+                encoding="utf-8",
+            )
+            (source_dir / "package.wws").write_text(
+                'import std.{io}\n'
+                'mod test { fn main() { io.print("WWP hello") } }',
+                encoding="utf-8",
+            )
+
+            output = []
+            interpreter = Interpreter(
+                output_function=output.append,
+                module_paths=[packages_dir],
+            )
+            interpreter.interpret(parse("import test\ntest.main()"))
+
+        self.assertEqual(output, ["WWP hello"])
+
+    def test_imports_installed_package_with_hyphenated_id_as_identifier(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            packages_dir = Path(directory) / ".wwp" / "packages"
+            package_root = packages_dir / "my-project"
+            package_root.mkdir(parents=True)
+            (package_root / "project.toml").write_text(
+                '[project]\n'
+                'id = "com.example.my-project"\n'
+                'name = "my-project"\n'
+                'version = "1.0.0"\n',
+                encoding="utf-8",
+            )
+            (package_root / "main.wws").write_text(
+                'mod test { fn main() { "hello from package" } }',
+                encoding="utf-8",
+            )
+
+            output = []
+            interpreter = Interpreter(
+                output_function=output.append,
+                module_paths=[packages_dir],
+            )
+            interpreter.interpret(parse(
+                'import my_project\n'
+                'io.print(my_project.test.main())'
+            ))
+
+        self.assertEqual(output, ["hello from package"])
+
     def test_except_without_error_parameter(self):
         _, output = self.run_source(
             'const values = {1}\n'
