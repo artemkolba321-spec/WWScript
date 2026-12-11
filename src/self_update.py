@@ -40,15 +40,15 @@ def _choose_release(releases: list[dict], version: str | None, interactive: bool
             "No stable GitHub Releases found. Publish a release with a .whl or .tar.gz asset first."
         )
     if version is not None:
-        if not re.fullmatch(r"v[0-9][A-Za-z0-9.+-]*", version):
-            raise ValueError("Downgrade version must be the exact tag name and start with 'v' (example: v1.2.0)")
+        if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?", version):
+            raise ValueError("Downgrade version must be the exact tag name without a leading 'v' (example: 1.2.0)")
         for release in releases:
             if str(release.get("tag_name", "")) == version:
                 return release
         available = ", ".join(str(item.get("tag_name")) for item in releases)
         raise ValueError(f"Tag {version!r} was not found. Available tags: {available}")
     if interactive:
-        raise ValueError("Specify the exact tag to install, for example: downgrade v1.2.0")
+        raise ValueError("Specify the exact tag to install, for example: downgrade 1.2.0")
     return releases[0]
 
 
@@ -57,7 +57,7 @@ def update_tool(version: str | None = None, *, downgrade: bool = False) -> int:
     try:
         releases = _stable_releases()
         if downgrade and version is None:
-            raise ValueError("Downgrade requires an exact tag: use 'downgrade v1.2.0'")
+            raise ValueError("Downgrade requires an exact tag: use 'downgrade 1.2.0'")
         release = _choose_release(releases, version, interactive=False)
         if not downgrade:
             print(f"Latest stable tag found: {release.get('tag_name')}")
