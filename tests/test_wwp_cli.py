@@ -142,6 +142,29 @@ class WWPodeCLITests(unittest.TestCase):
             self.assertNotIn(b"ignored.txt", request.data)
             self.assertIn("published com.example.demo@0.1.0", output.getvalue())
 
+    def test_republish_replaces_an_existing_registry_version(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "demo"
+            self.assertEqual(init_project(str(target)), 0)
+            response = MagicMock()
+            response.__enter__.return_value = response
+            response.read.return_value = json.dumps({
+                "package": {"downloadUrl": "/api/packages/com.example.demo/download"}
+            }).encode("utf-8")
+
+            with patch("src.wwp_cli.urllib.request.urlopen", return_value=response) as urlopen:
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    result = publish_package(
+                        target, "https://registry.example", replace=True
+                    )
+
+            self.assertEqual(result, 0)
+            request = urlopen.call_args.args[0]
+            self.assertEqual(request.get_method(), "PUT")
+            self.assertEqual(request.full_url, "https://registry.example/api/packages")
+            self.assertIn("republished com.example.demo@0.1.0", output.getvalue())
+
     def test_publish_rejects_missing_entry_file(self):
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "demo"
