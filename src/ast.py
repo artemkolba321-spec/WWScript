@@ -166,3 +166,9 @@ class AssignmentExpression:
     """Assignment to a variable or object member."""
     target: Any
     value: Any
+
+
+@dataclass
+class ReturnStatement:
+    """Return a value from the current function or method."""
+    value: Any
