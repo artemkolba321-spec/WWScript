@@ -143,7 +143,7 @@ Language syntax is defined by the project author; keywords are not renamed or ex
 ## Current keyword list
 
 ```text
-import class fn const let mod for case match new if elif else Array async await
+import class fn const let mod for case match new if elif else Array async await lambda
 ```
 
 ## Run tests
@@ -153,6 +153,30 @@ From the repository root:
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+## Lambda functions and conditional expressions
+
+Anonymous functions use the `lambda` keyword and `=>`. A single parameter may be written without parentheses; multiple parameters use parentheses:
+
+```wws
+square := lambda x => x * x
+add := lambda (a, b) => a + b
+
+calculate := lambda (x) => {
+    result := x * 2
+    return result
+}
+```
+
+Conditional expressions use the ternary `? :` operator. They can span multiple lines:
+
+```wws
+status := age >= 18
+    ? "Adult"
+    : "Minor"
+```
+
+Only the selected branch of a conditional expression is evaluated. Existing `fn` declarations and `=>` callback syntax remain supported.
 
 ## Modules
 
