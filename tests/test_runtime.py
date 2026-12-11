@@ -47,7 +47,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(output, ["7"])
 
     def test_lambda_block_body(self):
-        _, output = self.run_source("double := lambda (x) => { result := x * 2\\n return result }\\nio.print(double(6))")
+        _, output = self.run_source("double := lambda (x) => { result := x * 2\\n result }\\nio.print(double(6))")
         self.assertEqual(output, ["12"])
 
     def test_ternary_evaluates_only_selected_branch(self):
