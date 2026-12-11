@@ -87,6 +87,9 @@ class Parser:
         return ast.Program(body)
 
     def _statement(self):
+        if self._at("return"):
+            self._advance()
+            return ast.ReturnStatement(self._expression())
         if self._at("import"):
             return self._import_declaration()
         if self._at("mod"):
