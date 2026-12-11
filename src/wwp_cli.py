@@ -359,9 +359,11 @@ def install_registry_package(package_id: str, project_dir: Path | None = None,
             project = manifest.get("project")
             if not isinstance(project, dict) or project.get("id") != package_id:
                 raise ValueError("Downloaded package ID does not match the requested ID")
-            name = project.get("name")
-            if not isinstance(name, str) or not re.fullmatch(PACKAGE_NAME_PATTERN, name):
-                raise ValueError("Package name must be a safe import name")
+            # The reverse-DNS ID is the package identity. Use its final
+            # segment as the local import directory; display name is not an identifier.
+            name = package_id.rsplit(".", 1)[-1]
+            if not re.fullmatch(PACKAGE_NAME_PATTERN, name):
+                raise ValueError("Package ID suffix cannot be used as a safe import name")
             version = project.get("version")
             version_pattern = r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?"
             if not isinstance(version, str) or not re.fullmatch(version_pattern, version):
