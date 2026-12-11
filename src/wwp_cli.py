@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import urllib.error
+import urllib.request
+import zipfile
 from pathlib import Path
 
 try:
@@ -420,6 +425,107 @@ def list_dependencies(project_dir: Path | None = None) -> int:
         return 1
 
 
+
+def publish_package(
+    project_dir: Path | None = None,
+    registry_url: str | None = None,
+) -> int:
+    """Validate, archive, and publish the current project to a WWPode Registry."""
+    project_dir = (project_dir or Path.cwd()).expanduser().resolve()
+    registry_url = (registry_url or os.environ.get("WWP_REGISTRY_URL") or "http://localhost:3000").rstrip("/")
+
+    try:
+        manifest = _read_manifest(project_dir)
+        project = manifest.get("project")
+        if not isinstance(project, dict):
+            raise ValueError("project.toml must contain a [project] table")
+
+        package_id = project.get("id")
+        name = project.get("name")
+        version = project.get("version")
+        entry = project.get("entry", "main.wws")
+        if not isinstance(package_id, str) or not re.fullmatch(PROJECT_ID_PATTERN, package_id):
+            raise ValueError("project.id must use reverse-DNS notation")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("project.name must be a non-empty string")
+        if not isinstance(version, str) or not re.fullmatch(
+            r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?",
+            version,
+        ):
+            raise ValueError("project.version must be a valid version such as 1.0.0")
+        if (
+            not isinstance(entry, str)
+            or not entry.endswith(".wws")
+            or Path(entry).is_absolute()
+            or "\\" in entry
+            or ".." in Path(entry).parts
+        ):
+            raise ValueError("project.entry must be a safe relative .wws path")
+        entry_path = project_dir / entry
+        if not entry_path.is_file() or not entry_path.resolve().is_relative_to(project_dir):
+            raise ValueError(f"Package entry file not found or unsafe: {entry}")
+
+        excluded_dirs = {".git", ".wwp", ".venv", "venv", "__pycache__", "node_modules"}
+        archive_buffer = io.BytesIO()
+        with zipfile.ZipFile(archive_buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for current, directories, filenames in os.walk(project_dir, followlinks=False):
+                current_path = Path(current)
+                directories[:] = [
+                    directory for directory in directories
+                    if directory not in excluded_dirs
+                    and not (current_path / directory).is_symlink()
+                ]
+                for filename in filenames:
+                    file_path = current_path / filename
+                    if file_path.is_symlink() or not file_path.is_file():
+                        continue
+                    relative = file_path.relative_to(project_dir).as_posix()
+                    archive.write(file_path, relative)
+
+        package_bytes = archive_buffer.getvalue()
+        if len(package_bytes) > 50 * 1024 * 1024:
+            raise ValueError("The .wwp archive exceeds the Registry upload limit of 50 MB")
+
+        boundary = "----WWPodeBoundary7MA4YWxkTrZu0gW"
+        body = (
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="package"; filename="package.wwp"\r\n'
+            "Content-Type: application/octet-stream\r\n\r\n"
+        ).encode("utf-8") + package_bytes + f"\r\n--{boundary}--\r\n".encode("utf-8")
+        endpoint = registry_url + "/api/packages"
+        request = urllib.request.Request(
+            endpoint,
+            data=body,
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+            method="POST",
+        )
+
+        print(f"wwp: publishing {package_id}@{version}...")
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                result = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            details = error.read().decode("utf-8", errors="replace")
+            try:
+                details = json.loads(details).get("error", details)
+            except json.JSONDecodeError:
+                pass
+            raise RuntimeError(f"Registry rejected the package (HTTP {error.code}): {details}") from error
+        except urllib.error.URLError as error:
+            raise RuntimeError(
+                f"Could not connect to WWPode Registry at {registry_url}: {error.reason}"
+            ) from error
+
+        published = result.get("package", {})
+        print(f"wwp: published {package_id}@{version} successfully")
+        if published.get("downloadUrl"):
+            print(f"wwp: Registry download endpoint: {registry_url}{published['downloadUrl']}")
+        return 0
+    except (OSError, ValueError, RuntimeError, zipfile.BadZipFile) as error:
+        print(f"wwp: {error}", file=sys.stderr)
+        return 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="wwp",
@@ -443,6 +549,8 @@ def build_parser() -> argparse.ArgumentParser:
     remove_command = commands.add_parser("remove", help="remove a package dependency")
     remove_command.add_argument("name")
     commands.add_parser("install", help="install dependencies from project.toml and wwp.lock")
+    publish_command = commands.add_parser("publish", help="publish the current package to WWPode Registry")
+    publish_command.add_argument("--registry", help="Registry base URL (or set WWP_REGISTRY_URL)")
     update_command = commands.add_parser("update", help="update dependencies to their selected refs")
     update_command.add_argument("name", nargs="?", help="optional dependency name")
     commands.add_parser("list", help="list declared and installed dependencies")
@@ -460,6 +568,8 @@ def main(argv: list[str] | None = None) -> int:
         return remove_dependency(options.name)
     if options.command == "install":
         return install_dependencies()
+    if options.command == "publish":
+        return publish_package(registry_url=options.registry)
     if options.command == "update":
         if options.name:
             try:
