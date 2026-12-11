@@ -651,7 +651,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     remove_command = commands.add_parser("remove", help="remove a package dependency")
     remove_command.add_argument("name")
-    commands.add_parser("install", help="install dependencies from project.toml and wwp.lock")
+    install_command = commands.add_parser("install", help="install dependencies or a Registry package by Package ID")
+    install_command.add_argument("package_id", nargs="?", help="exact reverse-DNS Package ID")
+    install_command.add_argument("--registry", help="Registry base URL (or set WWP_REGISTRY_URL)")
     publish_command = commands.add_parser("publish", help="publish the current package to WWPode Registry")
     publish_command.add_argument("--registry", help="Registry base URL (or set WWP_REGISTRY_URL)")
     update_command = commands.add_parser("update", help="update dependencies to their selected refs")
