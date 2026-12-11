@@ -292,6 +292,101 @@ class RuntimeTests(unittest.TestCase):
             with self.assertRaises(ParserError):
                 interpreter.interpret(parse("import broken"))
 
+    def test_oop_constructor_fields_and_this_assignment(self):
+        _, output = self.run_source("""
+class Person {
+    public name
+    private age = 0
+
+    fn Init(name, age) {
+        this.name = name
+        this.age = age
+    }
+
+    public fn introduce() {
+        io.print(this.name)
+        io.print(this.age)
+    }
+}
+person := new Person("Ada", 32)
+person.introduce()
+""")
+        self.assertEqual(output, ["Ada", "32"])
+
+    def test_oop_private_field_is_not_accessible_outside(self):
+        with self.assertRaisesRegex(WWSRuntimeError, "private field"):
+            self.run_source("""
+class Account {
+    private balance = 10
+    public fn getBalance() { this.balance }
+}
+account := new Account()
+io.print(account.balance)
+""")
+
+    def test_oop_legacy_inheritance_and_polymorphic_override(self):
+        _, output = self.run_source("""
+class Animal {
+    public name = "animal"
+    fn speak() { io.print(this.name) }
+}
+class Dog legacy Animal {
+    fn speak() { io.print("Woof!") }
+}
+animal := new Dog()
+animal.speak()
+""")
+        self.assertEqual(output, ["Woof!"])
+
+    def test_oop_inherited_constructor_and_fields(self):
+        _, output = self.run_source("""
+class Person {
+    public name
+    fn Init(name) { this.name = name }
+}
+class Student legacy Person {
+    public grade = 5
+}
+student := new Student("Ada")
+io.print(student.name)
+io.print(student.grade)
+""")
+        self.assertEqual(output, ["Ada", "5"])
+
+    def test_oop_abstract_class_requires_implementation(self):
+        with self.assertRaisesRegex(WWSRuntimeError, "abstract class"):
+            self.run_source("""
+abstract class Shape {
+    abstract fn area()
+}
+shape := new Shape()
+""")
+
+    def test_oop_concrete_subclass_implements_abstract_method(self):
+        _, output = self.run_source("""
+abstract class Shape {
+    abstract fn area()
+}
+class Square legacy Shape {
+    fn area() { 16 }
+}
+square := new Square()
+io.print(square.area())
+""")
+        self.assertEqual(output, ["16"])
+
+    def test_oop_rejects_subclass_missing_abstract_method(self):
+        with self.assertRaisesRegex(WWSRuntimeError, "does not implement abstract"):
+            self.run_source("""
+abstract class Shape {
+    abstract fn area()
+}
+class Square legacy Shape {
+    fn side() { 4 }
+}
+square := new Square()
+""")
+
 
 if __name__ == "__main__":
     unittest.main()
