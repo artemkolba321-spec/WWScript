@@ -204,9 +204,11 @@ method overriding, and abstract classes.
 
 - Declare a constructor as `fn Init(...)` (capital `I`). Create instances with
   `new ClassName(...)`.
-- Declare fields with `public` or `private`. A field without an initializer starts
-  as `null`.
-- Use `this.field` to read or assign a field from an instance method.
+- Declare every field with `public` or `private` and an explicit type after
+  `:`, such as `public name: ^str` or `private password: i8`. A field
+  without an initializer starts as `null`. Assignments are checked against
+  supported primitive field types at runtime.
+- Use `this.field` to read or assign a field from an instance method. To replace a variable or field explicitly, use `std.result(target).replace(value)`; this replaces the stored value and may require additional memory.
 - Inheritance uses `class Child legacy Parent`.
 - Methods are public by default; prefix a method with `private` to restrict it to
   methods of the class that declares it. Private fields follow the same rule.
@@ -221,7 +223,7 @@ Example:
 
 ```wws
 class Animal {
-    public name
+    public name: ^str
 
     fn Init(name) {
         this.name = name
@@ -250,7 +252,7 @@ abstract class Shape {
 }
 
 class Square legacy Shape {
-    public side = 4
+    public side: i8 = 4
 
     fn area() {
         this.side * this.side
