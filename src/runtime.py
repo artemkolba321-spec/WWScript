@@ -723,6 +723,8 @@ class Interpreter:
             return self._execute_block(ast.BlockStatement(program.body), self.globals)
         except (WWSRuntimeError, LexerError, ParserError):
             raise
+        except _ReturnSignal as signal:
+            raise WWSRuntimeError("return can only be used inside a function or method") from signal
         except Exception as error:
             raise BackendError(
                 f"Backend Error: {type(error).__name__}: {error}"
