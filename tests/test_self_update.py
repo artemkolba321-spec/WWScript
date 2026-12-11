@@ -16,7 +16,16 @@ class SelfUpdateTests(unittest.TestCase):
 
     def test_selects_requested_release_for_downgrade(self):
         releases = [{"tag_name": "v1.2.0"}, {"tag_name": "v1.0.0"}]
-        self.assertEqual(_choose_release(releases, "1.0.0", False)["tag_name"], "v1.0.0")
+        self.assertEqual(_choose_release(releases, "v1.0.0", False)["tag_name"], "v1.0.0")
+
+    def test_downgrade_requires_leading_v(self):
+        releases = [{"tag_name": "v1.0.0"}]
+        with self.assertRaisesRegex(ValueError, "start with 'v'"):
+            _choose_release(releases, "1.0.0", False)
+
+    def test_downgrade_requires_explicit_tag(self):
+        with self.assertRaisesRegex(ValueError, "exact tag"):
+            _choose_release([{"tag_name": "v1.0.0"}], None, True)
 
     def test_rejects_unknown_release_version(self):
         with self.assertRaisesRegex(ValueError, "was not found"):
