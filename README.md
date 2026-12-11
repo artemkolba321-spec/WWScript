@@ -156,7 +156,7 @@ python -m unittest discover -s tests -v
 
 ## Lambda functions and conditional expressions
 
-Anonymous functions use the `lambda` keyword and `=>`. A single parameter may be written without parentheses; multiple parameters use parentheses:
+Anonymous functions use the `lambda` keyword and `=>`. A single parameter may be written without parentheses; multiple parameters use parentheses. Expression bodies return their value automatically. A block body evaluates to its final expression:
 
 ```wws
 square := lambda x => x * x
@@ -164,7 +164,7 @@ add := lambda (a, b) => a + b
 
 calculate := lambda (x) => {
     result := x * 2
-    return result
+    result
 }
 ```
 
