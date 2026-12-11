@@ -42,7 +42,7 @@ def _choose_release(releases: list[dict], version: str | None, interactive: bool
     if version is not None:
         # Accept both v1.2.0 and 1.2.0, matching the repository's tag spelling.
         normalized_version = version[1:] if version[:1].lower() == "v" else version
-        if not re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?", normalized_version):
+        if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?", normalized_version):
             raise ValueError("Downgrade version must look like 1.2.0 or v1.2.0")
         for release in releases:
             tag = str(release.get("tag_name", "")).removeprefix("v").removeprefix("V")
