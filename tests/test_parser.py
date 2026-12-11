@@ -208,6 +208,11 @@ class Ecom {
         self.assertEqual(expression.consequent.name, "firstValue")
         self.assertEqual(expression.alternate.name, "secondValue")
 
+    def test_return_statement(self):
+        statement = parse("fn answer() { return 42 }").body[0].body.body[0]
+        self.assertIsInstance(statement, ast.ReturnStatement)
+        self.assertEqual(statement.value.value, 42)
+
     def test_unexpected_token(self):
         with self.assertRaises(ParserError):
             parse("let = 3")
