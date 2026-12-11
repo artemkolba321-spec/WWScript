@@ -22,6 +22,14 @@ class SelfUpdateTests(unittest.TestCase):
         releases = [{"tag_name": "1.0.0"}]
         self.assertEqual(_choose_release(releases, "1.0.0", False)["tag_name"], "1.0.0")
 
+    def test_downgrade_accepts_v_prefixed_version(self):
+        releases = [{"tag_name": "1.0.0"}]
+        self.assertEqual(_choose_release(releases, "v1.0.0", False)["tag_name"], "1.0.0")
+
+    def test_downgrade_matches_v_prefixed_release_tag(self):
+        releases = [{"tag_name": "v1.0.0"}]
+        self.assertEqual(_choose_release(releases, "1.0.0", False)["tag_name"], "v1.0.0")
+
     def test_downgrade_requires_explicit_tag(self):
         with self.assertRaisesRegex(ValueError, "exact tag"):
             _choose_release([{"tag_name": "1.0.0"}], None, True)
