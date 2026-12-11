@@ -31,6 +31,19 @@ class RuntimeTests(unittest.TestCase):
         )
         self.assertEqual(output, ["WWScript"])
 
+    def test_return_value_from_function(self):
+        _, output = self.run_source(
+            "fn answer() { return 42\\n io.print(99) }\\nio.print(answer())"
+        )
+        self.assertEqual(output, ["42"])
+
+    def test_return_value_from_method(self):
+        _, output = self.run_source(
+            "class Calculator { fn answer() { return 42 } }\\n"
+            "calculator := new Calculator()\\nio.print(calculator.answer())"
+        )
+        self.assertEqual(output, ["42"])
+
     def test_if_else(self):
         _, output = self.run_source(
             'let number = 3\nif number > 2 { io.print("yes") } '
