@@ -64,6 +64,38 @@ class CLITests(unittest.TestCase):
             self.assertEqual(result, 0)
             self.assertIn("Hello from WWScript", output.getvalue())
 
+    def test_run_imports_module_exported_by_installed_wwp_package(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            package_root = project / ".wwp" / "packages" / "my-project"
+            package_root.mkdir(parents=True)
+            (package_root / "project.toml").write_text(
+                '[project]\n'
+                'id = "com.example.my-project"\n'
+                'name = "my-project"\n'
+                'version = "1.0.0"\n'
+                'entry = "main.wws"\n',
+                encoding="utf-8",
+            )
+            (package_root / "main.wws").write_text(
+                'import std.{io}\n'
+                'mod test { fn main() { io.print("WWP hello") } }',
+                encoding="utf-8",
+            )
+            main_path = self.make_source(
+                directory,
+                "main.wws",
+                "import test\ntest.main()",
+            )
+
+            output = io.StringIO()
+            errors = io.StringIO()
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                result = run_file(main_path)
+
+            self.assertEqual(result, 0, errors.getvalue())
+            self.assertEqual(output.getvalue().strip(), "WWP hello")
+
     def test_run_discards_partial_output_when_runtime_error_occurs(self):
         with tempfile.TemporaryDirectory() as directory:
             source = (
