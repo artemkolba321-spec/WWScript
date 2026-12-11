@@ -34,6 +34,8 @@ class FunctionDeclaration:
     parameters: list[str]
     body: BlockStatement
     is_async: bool = False
+    visibility: str = "public"
+    is_abstract: bool = False
 
 
 @dataclass
@@ -128,9 +130,11 @@ class ModuleDeclaration:
 
 @dataclass
 class ClassDeclaration:
-    """A class declaration containing a block of members and methods."""
+    """A class declaration with optional inheritance and abstract status."""
     name: str
     body: BlockStatement
+    parent_name: str | None = None
+    is_abstract: bool = False
 
 
 @dataclass
@@ -138,3 +142,27 @@ class NewExpression:
     """Explicit object construction, e.g. new Ecom or new Ecom()."""
     callee: Any
     arguments: list[Any] = field(default_factory=list)
+
+
+@dataclass
+class ClassField:
+    """A class field with an optional initializer and access visibility."""
+    name: str
+    type_annotation: str
+    initializer: Any = None
+    visibility: str = "public"
+
+
+@dataclass
+class ClassMethod:
+    """A class method, optionally abstract, with access visibility."""
+    declaration: FunctionDeclaration
+    visibility: str = "public"
+    is_abstract: bool = False
+
+
+@dataclass
+class AssignmentExpression:
+    """Assignment to a variable or object member."""
+    target: Any
+    value: Any

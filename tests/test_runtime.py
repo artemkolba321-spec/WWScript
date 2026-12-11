@@ -292,6 +292,141 @@ class RuntimeTests(unittest.TestCase):
             with self.assertRaises(ParserError):
                 interpreter.interpret(parse("import broken"))
 
+    def test_oop_constructor_fields_and_this_assignment(self):
+        _, output = self.run_source("""
+class Person {
+    public name: ^str
+    private age: i8 = 0
+
+    fn Init(name, age) {
+        this.name = name
+        this.age = age
+    }
+
+    public fn introduce() {
+        io.print(this.name)
+        io.print(this.age)
+    }
+}
+person := new Person("Ada", 32)
+person.introduce()
+""")
+        self.assertEqual(output, ["Ada", "32"])
+
+    def test_oop_private_field_is_not_accessible_outside(self):
+        with self.assertRaisesRegex(WWSRuntimeError, "private field"):
+            self.run_source("""
+class Account {
+    private balance: i32 = 10
+    public fn getBalance() { this.balance }
+}
+account := new Account()
+io.print(account.balance)
+""")
+
+    def test_oop_legacy_inheritance_and_polymorphic_override(self):
+        _, output = self.run_source("""
+class Animal {
+    public name: ^str = "animal"
+    fn speak() { io.print(this.name) }
+}
+class Dog legacy Animal {
+    fn speak() { io.print("Woof!") }
+}
+animal := new Dog()
+animal.speak()
+""")
+        self.assertEqual(output, ["Woof!"])
+
+    def test_oop_inherited_constructor_and_fields(self):
+        _, output = self.run_source("""
+class Person {
+    public name: ^str
+    fn Init(name) { this.name = name }
+}
+class Student legacy Person {
+    public grade: i8 = 5
+}
+student := new Student("Ada")
+io.print(student.name)
+io.print(student.grade)
+""")
+        self.assertEqual(output, ["Ada", "5"])
+
+    def test_oop_abstract_class_requires_implementation(self):
+        with self.assertRaisesRegex(WWSRuntimeError, "abstract class"):
+            self.run_source("""
+abstract class Shape {
+    abstract fn area()
+}
+shape := new Shape()
+""")
+
+    def test_oop_concrete_subclass_implements_abstract_method(self):
+        _, output = self.run_source("""
+abstract class Shape {
+    abstract fn area()
+}
+class Square legacy Shape {
+    fn area() { 16 }
+}
+square := new Square()
+io.print(square.area())
+""")
+        self.assertEqual(output, ["16"])
+
+    def test_oop_rejects_subclass_missing_abstract_method(self):
+        with self.assertRaisesRegex(WWSRuntimeError, "does not implement abstract"):
+            self.run_source("""
+abstract class Shape {
+    abstract fn area()
+}
+class Square legacy Shape {
+    fn side() { 4 }
+}
+square := new Square()
+""")
+
+
+
+    def test_oop_typed_fields_reject_wrong_value(self):
+        with self.assertRaisesRegex(WWSRuntimeError, "expects i8"):
+            self.run_source("""
+class Counter {
+    public value: i8
+    fn Init(value) { this.value = value }
+}
+counter := new Counter("not an integer")
+""")
+
+    def test_oop_reference_typed_string_field(self):
+        _, output = self.run_source("""
+class User {
+    public name: ^str
+    fn Init(name) { this.name = name }
+}
+user := new User("Ada")
+io.print(user.name)
+""")
+        self.assertEqual(output, ["Ada"])
+
+    def test_std_result_replace_replaces_variable(self):
+        _, output = self.run_source("""
+name := "Old name"
+std.result(name).replace("New name")
+io.print(name)
+""")
+        self.assertEqual(output, ["New name"])
+
+    def test_std_result_replace_checks_typed_field(self):
+        with self.assertRaisesRegex(WWSRuntimeError, "expects i8"):
+            self.run_source("""
+class Counter {
+    public value: i8 = 4
+}
+counter := new Counter()
+std.result(counter.value).replace("wrong")
+""")
 
 if __name__ == "__main__":
     unittest.main()

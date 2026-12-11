@@ -141,43 +141,190 @@ class WWSObject:
     def __init__(self, class_value):
         self.class_value = class_value
         self.fields: dict[str, Any] = {}
+        self.field_owners: dict[str, WWSClass] = {}
 
-    def get_member(self, name):
-        if name in self.fields:
-            return self.fields[name]
-        method = self.class_value.methods.get(name)
-        if method is None:
+    def _find_member(self, name):
+        current = self.class_value
+        while current is not None:
+            if name in current.fields:
+                return "field", current, current.fields[name]
+            if name in current.methods:
+                return "method", current, current.methods[name]
+            current = current.parent
+        return None
+
+    def get_member(self, name, access_class=None):
+        found = self._find_member(name)
+        if found is None:
             raise WWSRuntimeError(
                 f"Class {self.class_value.name!r} has no member {name!r}"
             )
+        kind, owner, member = found
+        if member.visibility == "private" and access_class is not owner:
+            raise WWSRuntimeError(
+                f"Cannot access private {kind} {name!r} of class {owner.name!r}"
+            )
+        if kind == "field":
+            return self.fields[name]
 
         def bound(*arguments):
-            local = Environment(method.closure)
-            local.define("this", self)
-            if len(arguments) != len(method.declaration.parameters):
+            declaration = member
+            if len(arguments) != len(declaration.parameters):
                 raise WWSRuntimeError(
-                    f"Method {name!r} expects "
-                    f"{len(method.declaration.parameters)} argument(s), "
-                    f"got {len(arguments)}"
+                    f"Method {name!r} expects {len(declaration.parameters)} "
+                    f"argument(s), got {len(arguments)}"
                 )
-            for parameter, value in zip(method.declaration.parameters, arguments):
+            if member.is_abstract:
+                raise WWSRuntimeError(
+                    f"Abstract method {name!r} has no implementation"
+                )
+            local = Environment(owner.closure)
+            local.define("this", self)
+            local.define("__wws_class__", owner)
+            for parameter, value in zip(declaration.parameters, arguments):
                 local.define(parameter, value)
-            return method.interpreter._execute_block(method.declaration.body, local)
+            return owner.interpreter._execute_block(declaration.body, local)
 
         return bound
 
+    def set_member(self, name, value, access_class=None):
+        found = self._find_member(name)
+        if found is None or found[0] != "field":
+            raise WWSRuntimeError(
+                f"Class {self.class_value.name!r} has no field {name!r}"
+            )
+        _, owner, field = found
+        if field.visibility == "private" and access_class is not owner:
+            raise WWSRuntimeError(
+                f"Cannot modify private field {name!r} of class {owner.name!r}"
+            )
+        owner.validate_field_value(name, value)
+        self.fields[name] = value
+        return value
+
 
 class WWSClass:
-    def __init__(self, name, methods):
+    def __init__(self, name, fields, methods, interpreter, closure,
+                 parent=None, is_abstract=False):
         self.name = name
+        self.fields = fields
         self.methods = methods
+        self.interpreter = interpreter
+        self.closure = closure
+        self.parent = parent
+        self.is_abstract = is_abstract
+
+    def validate_field_value(self, name, value):
+        field = self.fields[name]
+        if value is None:
+            return value
+        annotation = field.type_annotation
+        base_type = annotation[1:] if annotation.startswith("^") else annotation
+        checks = {
+            "str": lambda item: isinstance(item, str),
+            "bool": lambda item: isinstance(item, bool),
+            "i8": lambda item: isinstance(item, int) and not isinstance(item, bool) and -128 <= item <= 127,
+            "i16": lambda item: isinstance(item, int) and not isinstance(item, bool) and -32768 <= item <= 32767,
+            "i32": lambda item: isinstance(item, int) and not isinstance(item, bool) and -(2 ** 31) <= item < 2 ** 31,
+            "i64": lambda item: isinstance(item, int) and not isinstance(item, bool) and -(2 ** 63) <= item < 2 ** 63,
+            "u8": lambda item: isinstance(item, int) and not isinstance(item, bool) and 0 <= item <= 255,
+            "u16": lambda item: isinstance(item, int) and not isinstance(item, bool) and 0 <= item <= 65535,
+            "u32": lambda item: isinstance(item, int) and not isinstance(item, bool) and 0 <= item < 2 ** 32,
+            "u64": lambda item: isinstance(item, int) and not isinstance(item, bool) and 0 <= item < 2 ** 64,
+            "f32": lambda item: isinstance(item, (int, float)) and not isinstance(item, bool),
+            "f64": lambda item: isinstance(item, (int, float)) and not isinstance(item, bool),
+        }
+        checker = checks.get(base_type)
+        if checker is not None and not checker(value):
+            raise WWSRuntimeError(
+                f"Field {name!r} of class {self.name!r} expects "
+                f"{annotation}, got {type(value).__name__}"
+            )
+        return value
+
+    def _all_abstract_methods(self):
+        unresolved = {}
+        if self.parent is not None:
+            unresolved.update(self.parent._all_abstract_methods())
+        for name, method in self.methods.items():
+            if method.is_abstract:
+                unresolved[name] = method
+            else:
+                unresolved.pop(name, None)
+        return unresolved
+
+    def _find_method(self, name):
+        current = self
+        while current is not None:
+            if name in current.methods:
+                return current, current.methods[name]
+            current = current.parent
+        return None
 
     def __call__(self, *arguments):
-        if arguments:
+        if self.is_abstract:
             raise WWSRuntimeError(
-                f"Class {self.name!r} has no constructor accepting arguments"
+                f"Cannot instantiate abstract class {self.name!r}"
             )
-        return WWSObject(self)
+        unresolved = self._all_abstract_methods()
+        if unresolved:
+            names = ", ".join(sorted(unresolved))
+            raise WWSRuntimeError(
+                f"Class {self.name!r} does not implement abstract method(s): {names}"
+            )
+        instance = WWSObject(self)
+        lineage = []
+        current = self
+        while current is not None:
+            lineage.append(current)
+            current = current.parent
+        for owner in reversed(lineage):
+            for name, field in owner.fields.items():
+                instance.fields[name] = None
+                instance.field_owners[name] = owner
+        for owner in reversed(lineage):
+            for name, field in owner.fields.items():
+                value = None
+                if field.initializer is not None:
+                    local = Environment(owner.closure)
+                    local.define("this", instance)
+                    local.define("__wws_class__", owner)
+                    previous = getattr(self.interpreter, "environment", None)
+                    self.interpreter.environment = local
+                    try:
+                        value = self.interpreter._evaluate(field.initializer)
+                    finally:
+                        if previous is None:
+                            del self.interpreter.environment
+                        else:
+                            self.interpreter.environment = previous
+                owner.validate_field_value(name, value)
+                instance.fields[name] = value
+        constructor = self._find_method("Init")
+        if constructor is None:
+            if arguments:
+                raise WWSRuntimeError(
+                    f"Class {self.name!r} has no Init constructor accepting arguments"
+                )
+        else:
+            owner, method = constructor
+            if method.is_abstract:
+                raise WWSRuntimeError(
+                    f"Class {self.name!r} has an abstract Init constructor"
+                )
+            instance.get_member("Init", access_class=owner)(*arguments)
+        return instance
+
+
+class _ResultReference:
+    """A temporary lvalue handle used by std.result(value).replace(...)."""
+
+    def __init__(self, interpreter, target):
+        self.interpreter = interpreter
+        self.target = target
+
+    def replace(self, value):
+        return self.interpreter._replace_target(self.target, value)
 
 
 class _ChainResult:
@@ -608,18 +755,57 @@ class Interpreter:
             return self.environment.define(node.name, function)
 
         if isinstance(node, ast.ClassDeclaration):
+            parent = None
+            if node.parent_name is not None:
+                parent = self.environment.get(node.parent_name)
+                if not isinstance(parent, WWSClass):
+                    raise WWSRuntimeError(
+                        f"Parent {node.parent_name!r} must be a class"
+                    )
+            fields = {}
             methods = {}
             for member in node.body.body:
-                if not isinstance(member, ast.FunctionDeclaration):
+                if isinstance(member, ast.ClassField):
+                    if member.name in fields or member.name in methods:
+                        raise WWSRuntimeError(
+                            f"Duplicate class member {member.name!r} in {node.name!r}"
+                        )
+                    fields[member.name] = member
+                elif isinstance(member, ast.FunctionDeclaration):
+                    name = member.name
+                    if name in fields or name in methods:
+                        raise WWSRuntimeError(
+                            f"Duplicate class member {name!r} in {node.name!r}"
+                        )
+                    if member.is_abstract and not node.is_abstract:
+                        raise WWSRuntimeError(
+                            f"Abstract method {name!r} requires an abstract class"
+                        )
+                    methods[name] = member
+                else:
                     raise WWSRuntimeError(
-                        f"Only methods are currently supported in class {node.name!r}"
+                        f"Unsupported member in class {node.name!r}"
                     )
-                if member.name in methods:
-                    raise WWSRuntimeError(
-                        f"Duplicate method {member.name!r} in class {node.name!r}"
-                    )
-                methods[member.name] = UserFunction(member, self.environment, self)
-            return self.environment.define(node.name, WWSClass(node.name, methods))
+            if parent is not None:
+                for name in parent.fields:
+                    if name in fields:
+                        raise WWSRuntimeError(
+                            f"Field {name!r} cannot be redeclared in subclass {node.name!r}"
+                        )
+                    if name in methods:
+                        raise WWSRuntimeError(
+                            f"Method {name!r} cannot replace inherited field in subclass {node.name!r}"
+                        )
+                for name in parent.methods:
+                    if name in fields:
+                        raise WWSRuntimeError(
+                            f"Field {name!r} cannot replace inherited method in subclass {node.name!r}"
+                        )
+            class_value = WWSClass(
+                node.name, fields, methods, self, self.environment,
+                parent, node.is_abstract
+            )
+            return self.environment.define(node.name, class_value)
 
         if isinstance(node, ast.ModuleDeclaration):
             module_environment = Environment(self.environment)
@@ -979,9 +1165,42 @@ class Interpreter:
 
         if isinstance(node, ast.MemberExpression):
             value = self._evaluate(node.object)
-            return self._get_member(value, node.property)
+            access_class = self._current_class_context()
+            return self._get_member(value, node.property, access_class)
+
+        if isinstance(node, ast.AssignmentExpression):
+            value = self._evaluate(node.value)
+            if isinstance(node.target, ast.Identifier):
+                return self.environment.assign(node.target.name, value)
+            if isinstance(node.target, ast.MemberExpression):
+                target_object = self._evaluate(node.target.object)
+                if isinstance(target_object, WWSObject):
+                    return target_object.set_member(
+                        node.target.property, value, self._current_class_context()
+                    )
+                if isinstance(target_object, dict):
+                    target_object[node.target.property] = value
+                    return value
+                raise WWSRuntimeError("Assignment target does not support fields")
+            raise WWSRuntimeError("Invalid assignment target")
 
         if isinstance(node, ast.CallExpression):
+            if (
+                isinstance(node.callee, ast.MemberExpression)
+                and node.callee.property == "result"
+                and isinstance(node.callee.object, ast.Identifier)
+                and node.callee.object.name == "std"
+            ):
+                if len(node.arguments) != 1:
+                    raise WWSRuntimeError(
+                        "std.result() expects exactly one variable or field"
+                    )
+                target = node.arguments[0]
+                if not isinstance(target, (ast.Identifier, ast.MemberExpression)):
+                    raise WWSRuntimeError(
+                        "std.result() expects a variable or object field"
+                    )
+                return _ResultReference(self, target)
             callee = self._evaluate(node.callee)
             arguments = [self._evaluate(argument) for argument in node.arguments]
             if not callable(callee):
@@ -1001,7 +1220,29 @@ class Interpreter:
             f"Unsupported expression: {type(node).__name__}"
         )
 
-    def _get_member(self, value, name):
+    def _replace_target(self, target, value):
+        if isinstance(target, ast.Identifier):
+            return self.environment.assign(target.name, value)
+        if isinstance(target, ast.MemberExpression):
+            target_object = self._evaluate(target.object)
+            if isinstance(target_object, WWSObject):
+                return target_object.set_member(
+                    target.property, value, self._current_class_context()
+                )
+            if isinstance(target_object, dict):
+                target_object[target.property] = value
+                return value
+        raise WWSRuntimeError(
+            "std.result(...).replace() requires a variable or object field"
+        )
+
+    def _current_class_context(self):
+        try:
+            return self.environment.get("__wws_class__")
+        except (WWSRuntimeError, AttributeError):
+            return None
+
+    def _get_member(self, value, name, access_class=None):
         if isinstance(value, Environment):
             return value.get(name)
         if isinstance(value, (
@@ -1016,7 +1257,7 @@ class Interpreter:
                 )
             return getattr(value, name)
         if isinstance(value, WWSObject):
-            return value.get_member(name)
+            return value.get_member(name, access_class)
         if isinstance(value, dict):
             if name in value:
                 return value[name]
@@ -1043,6 +1284,9 @@ class Interpreter:
                 return foreach
             if name == "except":
                 return lambda callback: _ChainResult().except_(callback)
+        if isinstance(value, _ResultReference):
+            if name == "replace":
+                return value.replace
         if isinstance(value, _ChainResult):
             if name == "except":
                 return value.except_

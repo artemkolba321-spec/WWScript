@@ -216,6 +216,37 @@ class Ecom {
         with self.assertRaisesRegex(ParserError, "Unexpected token"):
             parse("let value = 1 unexpected token")
 
+    def test_oop_class_members_and_legacy_inheritance(self):
+        tree = parse("""
+class Dog legacy Animal {
+    public name: ^str = "Buddy"
+    private age: i8 = 3
+    public fn speak() { this.name }
+}
+""")
+        declaration = tree.body[0]
+        self.assertEqual(declaration.parent_name, "Animal")
+        self.assertFalse(declaration.is_abstract)
+        self.assertIsInstance(declaration.body.body[0], ast.ClassField)
+        self.assertEqual(declaration.body.body[0].visibility, "public")
+        self.assertEqual(declaration.body.body[1].visibility, "private")
+        self.assertIsInstance(declaration.body.body[2], ast.FunctionDeclaration)
+
+    def test_abstract_class_and_method(self):
+        declaration = parse("""
+abstract class Shape {
+    abstract fn area()
+}
+""").body[0]
+        self.assertTrue(declaration.is_abstract)
+        self.assertTrue(declaration.body.body[0].is_abstract)
+        self.assertIsNone(declaration.body.body[0].body)
+
+    def test_this_member_assignment(self):
+        assignment = parse("this.name = value").body[0].expression
+        self.assertIsInstance(assignment, ast.AssignmentExpression)
+        self.assertIsInstance(assignment.target, ast.MemberExpression)
+
 
 if __name__ == "__main__":
     unittest.main()

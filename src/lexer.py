@@ -10,7 +10,7 @@ from dataclasses import dataclass
 KEYWORDS = {
     "import", "class", "fn", "const", "let", "mod", "for", "case",
     "match", "new", "if", "elif", "else", "Array", "async", "await",
-    "lambda",
+    "lambda", "legacy", "public", "private", "abstract",
 }
 
 # Longest operators must be checked before their shorter prefixes.
