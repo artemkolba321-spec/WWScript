@@ -532,8 +532,9 @@ def list_dependencies(project_dir: Path | None = None) -> int:
 def publish_package(
     project_dir: Path | None = None,
     registry_url: str | None = None,
+    replace: bool = False,
 ) -> int:
-    """Validate, archive, and publish the current project to a WWPode Registry."""
+    """Validate, archive, and publish or replace the current Registry version."""
     project_dir = (project_dir or Path.cwd()).expanduser().resolve()
     registry_url = (registry_url or os.environ.get("WWP_REGISTRY_URL") or "https://wwpode.onrender.com").rstrip("/")
 
@@ -600,10 +601,11 @@ def publish_package(
             endpoint,
             data=body,
             headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
-            method="POST",
+            method="PUT" if replace else "POST",
         )
 
-        print(f"wwp: publishing {package_id}@{version}...")
+        action = "republishing" if replace else "publishing"
+        print(f"wwp: {action} {package_id}@{version}...")
         try:
             with urllib.request.urlopen(request, timeout=60) as response:
                 result = json.loads(response.read().decode("utf-8"))
@@ -620,7 +622,8 @@ def publish_package(
             ) from error
 
         published = result.get("package", {})
-        print(f"wwp: published {package_id}@{version} successfully")
+        verb = "republished" if replace else "published"
+        print(f"wwp: {verb} {package_id}@{version} successfully")
         if published.get("downloadUrl"):
             print(f"wwp: Registry download endpoint: {registry_url}{published['downloadUrl']}")
         return 0
@@ -654,8 +657,10 @@ def build_parser() -> argparse.ArgumentParser:
     install_command = commands.add_parser("install", help="install dependencies or a Registry package by Package ID")
     install_command.add_argument("package_id", nargs="?", help="exact reverse-DNS Package ID")
     install_command.add_argument("--registry", help="Registry base URL (or set WWP_REGISTRY_URL)")
-    publish_command = commands.add_parser("publish", help="publish the current package to WWPode Registry")
+    publish_command = commands.add_parser("publish", help="publish a new package version to WWPode Registry")
     publish_command.add_argument("--registry", help="Registry base URL (or set WWP_REGISTRY_URL)")
+    republish_command = commands.add_parser("republish", help="replace the already published package version")
+    republish_command.add_argument("--registry", help="Registry base URL (or set WWP_REGISTRY_URL)")
     update_command = commands.add_parser("update", help="update dependencies to their selected refs")
     update_command.add_argument("name", nargs="?", help="optional dependency name")
     commands.add_parser("list", help="list declared and installed dependencies")
@@ -677,6 +682,8 @@ def main(argv: list[str] | None = None) -> int:
         return install_dependencies()
     if options.command == "publish":
         return publish_package(registry_url=options.registry)
+    if options.command == "republish":
+        return publish_package(registry_url=options.registry, replace=True)
     if options.command == "update":
         if options.name:
             try:
