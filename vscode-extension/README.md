@@ -37,7 +37,7 @@ VS Code requires users to select a file icon theme; extensions cannot silently r
 ## Current language keywords
 
 ```text
-import class fn const let mod for case match new if elif else Array async await
+import class fn const let mod for case match new if elif else Array async await legacy public private abstract return this
 ```
 
 This first version provides editor grammar support only. Runtime diagnostics, completion, formatting, and debugger integration are not implemented yet.
