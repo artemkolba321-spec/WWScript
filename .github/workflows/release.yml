@@ -69,8 +69,8 @@ jobs:
         env:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
         run: |
-          git archive --format=zip --prefix="WWScript-${RELEASE_TAG}/" HEAD \
-            -o "dist/WWScript-${RELEASE_TAG}.zip"
+          zip -r "dist/WWScript-${RELEASE_TAG}.zip" . \
+            -x ".git/*" ".venv/*" "*/__pycache__/*" "dist/*" "*.pyc"
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
