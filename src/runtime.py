@@ -11,6 +11,11 @@ import urllib.error as _urlerror
 import urllib.parse as _urlparse
 import urllib.request as _urlrequest
 from datetime import datetime, timezone
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
 from pathlib import Path
 from typing import Any
 
@@ -492,6 +497,7 @@ class Interpreter:
             Path(path).expanduser().resolve() for path in (module_paths or [])
         ]
         self._module_cache = {}
+        self._package_cache = {}
         self._sqlite_module = _SQLiteModule()
         self._regex_module = _RegexModule()
         self._json_module = _JSONModule()
@@ -677,30 +683,196 @@ class Interpreter:
                 continue
         return None
 
+    def _package_manifest(self, package_root):
+        manifest_path = package_root / "project.toml"
+        if not manifest_path.is_file():
+            return {}
+        try:
+            return tomllib.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, ValueError):
+            return {}
+
+    def _package_entry_path(self, package_root):
+        manifest = self._package_manifest(package_root)
+        project = manifest.get("project", {})
+        entry = project.get("entry", "main.wws") if isinstance(project, dict) else "main.wws"
+        if (
+            not isinstance(entry, str)
+            or not entry.endswith(".wws")
+            or Path(entry).is_absolute()
+            or "\\" in entry
+            or ".." in Path(entry).parts
+        ):
+            return None
+        root = package_root.resolve()
+        candidate = (root / entry).resolve()
+        if candidate == root or root not in candidate.parents or not candidate.is_file():
+            return None
+        return candidate
+
+    @staticmethod
+    def _valid_import_alias(value):
+        if not isinstance(value, str):
+            return None
+        alias = value.replace("-", "_")
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", alias):
+            return alias
+        return None
+
+    def _package_roots(self):
+        seen = set()
+        for search_root in self.module_paths:
+            try:
+                children = search_root.iterdir()
+            except OSError:
+                continue
+            for package_root in children:
+                try:
+                    if (
+                        package_root.is_symlink()
+                        or not package_root.is_dir()
+                        or not (
+                            (package_root / "project.toml").is_file()
+                            or (package_root / "main.wws").is_file()
+                        )
+                    ):
+                        continue
+                    resolved = package_root.resolve()
+                except OSError:
+                    continue
+                key = str(resolved)
+                if key not in seen:
+                    seen.add(key)
+                    yield resolved
+
+    def _package_aliases(self, package_root):
+        manifest = self._package_manifest(package_root)
+        project = manifest.get("project", {})
+        values = [package_root.name]
+        if isinstance(project, dict):
+            values.extend([
+                project.get("name"),
+                str(project.get("id", "")).rsplit(".", 1)[-1]
+                if project.get("id") else None,
+            ])
+        return {
+            alias
+            for alias in (self._valid_import_alias(value) for value in values)
+            if alias is not None
+        }
+
+    def _find_package_by_alias(self, alias):
+        matches = [
+            package_root
+            for package_root in self._package_roots()
+            if alias in self._package_aliases(package_root)
+            and self._package_entry_path(package_root) is not None
+        ]
+        if len(matches) > 1:
+            names = ", ".join(sorted(path.name for path in matches))
+            raise WWSRuntimeError(
+                f"Package import alias {alias!r} is ambiguous: {names}"
+            )
+        return matches[0] if matches else None
+
+    def _find_package_export(self, module_name):
+        matches = []
+        for package_root in self._package_roots():
+            entry_path = self._package_entry_path(package_root)
+            if entry_path is None:
+                continue
+            try:
+                program = parse(entry_path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeError, LexerError, ParserError):
+                continue
+            if any(
+                isinstance(statement, ast.ModuleDeclaration)
+                and statement.name == module_name
+                for statement in program.body
+            ):
+                matches.append((package_root, entry_path))
+        if len(matches) > 1:
+            names = ", ".join(sorted(root.name for root, _ in matches))
+            raise WWSRuntimeError(
+                f"Module {module_name!r} is exported by multiple installed packages: {names}"
+            )
+        return matches[0] if matches else None
+
+    def _load_package_entry(self, package_root, entry_path):
+        cache_key = str(entry_path.resolve())
+        cached = self._package_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        package_environment = Environment(self.globals)
+        self._package_cache[cache_key] = package_environment
+        previous_paths = self.module_paths
+        self.module_paths = [package_root.resolve(), *previous_paths]
+        try:
+            source = entry_path.read_text(encoding="utf-8")
+            program = parse(source)
+            self._execute_block(
+                ast.BlockStatement(program.body), package_environment
+            )
+        except Exception:
+            self._package_cache.pop(cache_key, None)
+            raise
+        finally:
+            self.module_paths = previous_paths
+        return package_environment
+
     def _load_source_module(self, path):
         module_name = ".".join(path)
         cached = self._module_cache.get(module_name)
         if cached is not None:
             return cached
+
         source_path = self._find_module_source(path)
-        if source_path is None:
-            raise WWSRuntimeError(
-                f"Module {module_name!r} was not found. "
-                "Install the package with WWPode or add its source directory "
-                "to the module search path."
-            )
-        module_environment = Environment(self.globals)
-        self._module_cache[module_name] = module_environment
-        try:
-            source = source_path.read_text(encoding="utf-8")
-            program = parse(source)
-            self._execute_block(
-                ast.BlockStatement(program.body), module_environment
-            )
-        except Exception:
-            self._module_cache.pop(module_name, None)
-            raise
-        return module_environment
+        if source_path is not None:
+            module_environment = Environment(self.globals)
+            self._module_cache[module_name] = module_environment
+            try:
+                source = source_path.read_text(encoding="utf-8")
+                program = parse(source)
+                self._execute_block(
+                    ast.BlockStatement(program.body), module_environment
+                )
+            except Exception:
+                self._module_cache.pop(module_name, None)
+                raise
+            return module_environment
+
+        if len(path) == 1:
+            package_root = self._find_package_by_alias(path[0])
+            if package_root is not None:
+                entry_path = self._package_entry_path(package_root)
+                if entry_path is not None:
+                    module_environment = self._load_package_entry(
+                        package_root, entry_path
+                    )
+                    self._module_cache[module_name] = module_environment
+                    return module_environment
+
+            exported_package = self._find_package_export(path[0])
+            if exported_package is not None:
+                package_root, entry_path = exported_package
+                package_environment = self._load_package_entry(
+                    package_root, entry_path
+                )
+                module_environment = package_environment.get(path[0])
+                if not isinstance(module_environment, Environment):
+                    raise WWSRuntimeError(
+                        f"Package {package_root.name!r} no longer exports "
+                        f"module {path[0]!r}"
+                    )
+                self._module_cache[module_name] = module_environment
+                return module_environment
+
+        raise WWSRuntimeError(
+            f"Module {module_name!r} was not found. "
+            "Install the package with WWPode or add its source directory "
+            "to the module search path."
+        )
 
     def _evaluate(self, node):
         if isinstance(node, ast.Literal):
