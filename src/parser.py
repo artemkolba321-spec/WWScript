@@ -161,9 +161,9 @@ class Parser:
                 declaration = self._function_declaration(
                     allow_missing_body=is_abstract_member
                 )
-                members.append(ast.ClassMethod(
-                    declaration, visibility, is_abstract_member
-                ))
+                declaration.visibility = visibility
+                declaration.is_abstract = is_abstract_member
+                members.append(declaration)
             elif is_abstract_member:
                 current = self._current()
                 raise ParserError(
