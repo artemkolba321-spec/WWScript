@@ -198,6 +198,7 @@ class WWSObject:
             raise WWSRuntimeError(
                 f"Cannot modify private field {name!r} of class {owner.name!r}"
             )
+        owner.validate_field_value(name, value)
         self.fields[name] = value
         return value
 
@@ -212,6 +213,34 @@ class WWSClass:
         self.closure = closure
         self.parent = parent
         self.is_abstract = is_abstract
+
+    def validate_field_value(self, name, value):
+        field = self.fields[name]
+        if value is None:
+            return value
+        annotation = field.type_annotation
+        base_type = annotation[1:] if annotation.startswith("^") else annotation
+        checks = {
+            "str": lambda item: isinstance(item, str),
+            "bool": lambda item: isinstance(item, bool),
+            "i8": lambda item: isinstance(item, int) and not isinstance(item, bool) and -128 <= item <= 127,
+            "i16": lambda item: isinstance(item, int) and not isinstance(item, bool) and -32768 <= item <= 32767,
+            "i32": lambda item: isinstance(item, int) and not isinstance(item, bool) and -(2 ** 31) <= item < 2 ** 31,
+            "i64": lambda item: isinstance(item, int) and not isinstance(item, bool) and -(2 ** 63) <= item < 2 ** 63,
+            "u8": lambda item: isinstance(item, int) and not isinstance(item, bool) and 0 <= item <= 255,
+            "u16": lambda item: isinstance(item, int) and not isinstance(item, bool) and 0 <= item <= 65535,
+            "u32": lambda item: isinstance(item, int) and not isinstance(item, bool) and 0 <= item < 2 ** 32,
+            "u64": lambda item: isinstance(item, int) and not isinstance(item, bool) and 0 <= item < 2 ** 64,
+            "f32": lambda item: isinstance(item, (int, float)) and not isinstance(item, bool),
+            "f64": lambda item: isinstance(item, (int, float)) and not isinstance(item, bool),
+        }
+        checker = checks.get(base_type)
+        if checker is not None and not checker(value):
+            raise WWSRuntimeError(
+                f"Field {name!r} of class {self.name!r} expects "
+                f"{annotation}, got {type(value).__name__}"
+            )
+        return value
 
     def _all_abstract_methods(self):
         unresolved = {}
@@ -269,6 +298,7 @@ class WWSClass:
                             del self.interpreter.environment
                         else:
                             self.interpreter.environment = previous
+                owner.validate_field_value(name, value)
                 instance.fields[name] = value
         constructor = self._find_method("Init")
         if constructor is None:
@@ -284,6 +314,17 @@ class WWSClass:
                 )
             instance.get_member("Init", access_class=owner)(*arguments)
         return instance
+
+
+class _ResultReference:
+    """A temporary lvalue handle used by std.result(value).replace(...)."""
+
+    def __init__(self, interpreter, target):
+        self.interpreter = interpreter
+        self.target = target
+
+    def replace(self, value):
+        return self.interpreter._replace_target(self.target, value)
 
 
 class _ChainResult:
@@ -1144,6 +1185,22 @@ class Interpreter:
             raise WWSRuntimeError("Invalid assignment target")
 
         if isinstance(node, ast.CallExpression):
+            if (
+                isinstance(node.callee, ast.MemberExpression)
+                and node.callee.property == "result"
+                and isinstance(node.callee.object, ast.Identifier)
+                and node.callee.object.name == "std"
+            ):
+                if len(node.arguments) != 1:
+                    raise WWSRuntimeError(
+                        "std.result() expects exactly one variable or field"
+                    )
+                target = node.arguments[0]
+                if not isinstance(target, (ast.Identifier, ast.MemberExpression)):
+                    raise WWSRuntimeError(
+                        "std.result() expects a variable or object field"
+                    )
+                return _ResultReference(self, target)
             callee = self._evaluate(node.callee)
             arguments = [self._evaluate(argument) for argument in node.arguments]
             if not callable(callee):
@@ -1161,6 +1218,22 @@ class Interpreter:
 
         raise WWSRuntimeError(
             f"Unsupported expression: {type(node).__name__}"
+        )
+
+    def _replace_target(self, target, value):
+        if isinstance(target, ast.Identifier):
+            return self.environment.assign(target.name, value)
+        if isinstance(target, ast.MemberExpression):
+            target_object = self._evaluate(target.object)
+            if isinstance(target_object, WWSObject):
+                return target_object.set_member(
+                    target.property, value, self._current_class_context()
+                )
+            if isinstance(target_object, dict):
+                target_object[target.property] = value
+                return value
+        raise WWSRuntimeError(
+            "std.result(...).replace() requires a variable or object field"
         )
 
     def _current_class_context(self):
@@ -1211,6 +1284,9 @@ class Interpreter:
                 return foreach
             if name == "except":
                 return lambda callback: _ChainResult().except_(callback)
+        if isinstance(value, _ResultReference):
+            if name == "replace":
+                return value.replace
         if isinstance(value, _ChainResult):
             if name == "except":
                 return value.except_
