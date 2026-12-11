@@ -185,7 +185,7 @@ class WWPodeCLITests(unittest.TestCase):
             with zipfile.ZipFile(archive_buffer, "w") as archive:
                 archive.writestr(
                     "project.toml",
-                    '[project]\\nid = "org.example.cool-lib"\\nname = "cool-lib"\\nversion = "1.2.3"\\nentry = "main.wws"\\n\\n[dependencies]\\n',
+                    '[project]\nid = "org.example.cool-lib"\nname = "cool-lib"\nversion = "1.2.3"\nentry = "main.wws"\n\n[dependencies]\n',
                 )
                 archive.writestr("main.wws", 'fn hello() { "hello" }')
             response = MagicMock()
@@ -217,7 +217,7 @@ class WWPodeCLITests(unittest.TestCase):
             with zipfile.ZipFile(archive_buffer, "w") as archive:
                 archive.writestr(
                     "project.toml",
-                    '[project]\\nid = "org.example.other"\\nname = "other"\\nversion = "1.0.0"\\nentry = "main.wws"\\n',
+                    '[project]\nid = "org.example.other"\nname = "other"\nversion = "1.0.0"\nentry = "main.wws"\n',
                 )
                 archive.writestr("main.wws", "")
             response = MagicMock()
