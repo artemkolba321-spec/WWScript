@@ -341,7 +341,7 @@ animal.speak()
     def test_oop_inherited_constructor_and_fields(self):
         _, output = self.run_source("""
 class Person {
-    public name
+    public name: ^str
     fn Init(name) { this.name = name }
 }
 class Student legacy Person {
