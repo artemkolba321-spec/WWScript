@@ -93,6 +93,21 @@ class ArrowFunctionExpression:
 
 
 @dataclass
+class LambdaFunctionExpression:
+    """An anonymous lambda using the explicit lambda keyword."""
+    parameters: list[str]
+    body: Any
+
+
+@dataclass
+class ConditionalExpression:
+    """A ternary conditional expression: test ? consequent : alternate."""
+    test: Any
+    consequent: Any
+    alternate: Any
+
+
+@dataclass
 class ObjectLiteral:
     """An object literal containing named fields."""
     fields: list[tuple[str, Any]] = field(default_factory=list)
