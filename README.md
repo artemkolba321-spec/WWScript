@@ -210,7 +210,8 @@ expression modules, local source-module loading, CLI, and initial WWPode package
 management are implemented. WWPode supports local and Git package dependencies,
 a project manifest, installation, updates, removal, listing, and a lockfile.
 
-The public package registry/search workflow, full async execution, `for`, `case`,
+Registry publishing through `wwp publish` is implemented. Registry-backed dependency
+installation by Package ID from the WWPode CLI, full async execution, `for`, `case`,
 `match`, return statements, complete type checking, and memory/reference management
 remain future work. The exact language keyword list remains:
 
