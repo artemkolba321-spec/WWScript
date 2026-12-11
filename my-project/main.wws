@@ -1,3 +1,7 @@
 import std.{io}
 
-io.print("Hello from WWScript!")
+mod test {
+    fn main() {
+        io.print("WWP hello")
+    }
+}
