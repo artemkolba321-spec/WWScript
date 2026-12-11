@@ -56,6 +56,24 @@ Show the installed version:
 wws --version
 ```
 
+Upgrade the WWScript toolchain (both `wws` and `wwp` are shipped together):
+
+```bash
+wws upgrade
+wwp upgrade
+```
+
+Choose another published toolchain release (interactive list, or pass a version such as `0.1.0`):
+
+```bash
+wws downgrade
+wws downgrade 0.1.0
+wwp downgrade
+wwp downgrade 0.1.0
+```
+
+These commands update the installed WWScript/WWPode command-line tools from assets attached to stable GitHub Releases in this repository. They do not update project dependencies; `wwp update` remains the dependency-update command. Releases must include an installable `.whl` or `.tar.gz` asset. If GitHub publishes a SHA-256 digest, the updater verifies it before installation.
+
 Look up a diagnostic code without an internet connection:
 
 ```bash
