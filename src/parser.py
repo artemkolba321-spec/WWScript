@@ -155,7 +155,9 @@ class Parser:
                 visibility = self._advance().value
             is_abstract_member = bool(self._match("abstract"))
             if self._at("fn"):
-                declaration = self._function_declaration()
+                declaration = self._function_declaration(
+                    allow_missing_body=is_abstract_member
+                )
                 members.append(ast.ClassMethod(
                     declaration, visibility, is_abstract_member
                 ))
@@ -213,7 +215,7 @@ class Parser:
         self._expect(":=")
         return ast.VariableDeclaration("let", name, self._expression())
 
-    def _function_declaration(self, is_async=False):
+    def _function_declaration(self, is_async=False, allow_missing_body=False):
         self._expect("fn")
         name = self._expect_kind("IDENTIFIER", "function name").value
         self._expect("(")
@@ -226,7 +228,8 @@ class Parser:
                 if not self._match(","):
                     break
         self._expect(")")
-        return ast.FunctionDeclaration(name, parameters, self._block(), is_async)
+        body = None if allow_missing_body and not self._at("{") else self._block()
+        return ast.FunctionDeclaration(name, parameters, body, is_async)
 
     def _block(self):
         self._expect("{")
