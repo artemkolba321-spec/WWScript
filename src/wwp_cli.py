@@ -363,7 +363,12 @@ def install_registry_package(package_id: str, project_dir: Path | None = None,
             # segment as the local import directory; display name is not an identifier.
             name = package_id.rsplit(".", 1)[-1]
             if not re.fullmatch(PACKAGE_NAME_PATTERN, name):
-                raise ValueError("Package ID suffix cannot be used as a safe import name")
+                raise ValueError("Package ID suffix cannot be used as a safe package directory")
+            import_name = name.replace("-", "_")
+            if import_name[0].isdigit():
+                import_name = "_" + import_name
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", import_name):
+                raise ValueError("Package ID suffix cannot be converted to a WWS import name")
             version = project.get("version")
             version_pattern = r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?"
             if not isinstance(version, str) or not re.fullmatch(version_pattern, version):
@@ -390,7 +395,7 @@ def install_registry_package(package_id: str, project_dir: Path | None = None,
         }
         _save_lock(project_dir, lock)
         print(f"wwp: installed {package_id}@{version} as '{name}'")
-        print(f"wwp: import it with: import {name}")
+        print(f"wwp: import it with: import {import_name}")
         return 0
     except (OSError, ValueError, RuntimeError, zipfile.BadZipFile) as error:
         print(f"wwp: {error}", file=sys.stderr)
