@@ -295,8 +295,8 @@ class RuntimeTests(unittest.TestCase):
     def test_oop_constructor_fields_and_this_assignment(self):
         _, output = self.run_source("""
 class Person {
-    public name
-    private age = 0
+    public name: ^str
+    private age: i8 = 0
 
     fn Init(name, age) {
         this.name = name
@@ -317,7 +317,7 @@ person.introduce()
         with self.assertRaisesRegex(WWSRuntimeError, "private field"):
             self.run_source("""
 class Account {
-    private balance = 10
+    private balance: i32 = 10
     public fn getBalance() { this.balance }
 }
 account := new Account()
@@ -327,7 +327,7 @@ io.print(account.balance)
     def test_oop_legacy_inheritance_and_polymorphic_override(self):
         _, output = self.run_source("""
 class Animal {
-    public name = "animal"
+    public name: ^str = "animal"
     fn speak() { io.print(this.name) }
 }
 class Dog legacy Animal {
@@ -345,7 +345,7 @@ class Person {
     fn Init(name) { this.name = name }
 }
 class Student legacy Person {
-    public grade = 5
+    public grade: i8 = 5
 }
 student := new Student("Ada")
 io.print(student.name)
@@ -387,6 +387,46 @@ class Square legacy Shape {
 square := new Square()
 """)
 
+
+
+    def test_oop_typed_fields_reject_wrong_value(self):
+        with self.assertRaisesRegex(WWSRuntimeError, "expects i8"):
+            self.run_source("""
+class Counter {
+    public value: i8
+    fn Init(value) { this.value = value }
+}
+counter := new Counter("not an integer")
+""")
+
+    def test_oop_reference_typed_string_field(self):
+        _, output = self.run_source("""
+class User {
+    public name: ^str
+    fn Init(name) { this.name = name }
+}
+user := new User("Ada")
+io.print(user.name)
+""")
+        self.assertEqual(output, ["Ada"])
+
+    def test_std_result_replace_replaces_variable(self):
+        _, output = self.run_source("""
+name := "Old name"
+std.result(name).replace("New name")
+io.print(name)
+""")
+        self.assertEqual(output, ["New name"])
+
+    def test_std_result_replace_checks_typed_field(self):
+        with self.assertRaisesRegex(WWSRuntimeError, "expects i8"):
+            self.run_source("""
+class Counter {
+    public value: i8 = 4
+}
+counter := new Counter()
+std.result(counter.value).replace("wrong")
+""")
 
 if __name__ == "__main__":
     unittest.main()
