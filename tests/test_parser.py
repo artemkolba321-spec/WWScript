@@ -230,7 +230,7 @@ class Dog legacy Animal {
         self.assertIsInstance(declaration.body.body[0], ast.ClassField)
         self.assertEqual(declaration.body.body[0].visibility, "public")
         self.assertEqual(declaration.body.body[1].visibility, "private")
-        self.assertIsInstance(declaration.body.body[2], ast.ClassMethod)
+        self.assertIsInstance(declaration.body.body[2], ast.FunctionDeclaration)
 
     def test_abstract_class_and_method(self):
         declaration = parse("""
