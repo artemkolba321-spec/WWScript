@@ -10,8 +10,10 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
+import urllib.parse
 import zipfile
 from pathlib import Path
 
@@ -294,6 +296,105 @@ def _install_one(
     )
 
 
+
+def install_registry_package(package_id: str, project_dir: Path | None = None,
+                             registry_url: str | None = None) -> int:
+    """Install the latest Registry version using the exact Package ID."""
+    project_dir = (project_dir or Path.cwd()).expanduser().resolve()
+    registry_url = (registry_url or os.environ.get("WWP_REGISTRY_URL")
+                    or "https://wwpode.onrender.com").rstrip("/")
+    if not re.fullmatch(PROJECT_ID_PATTERN, package_id):
+        print("wwp: package ID must use reverse-DNS notation", file=sys.stderr)
+        return 1
+    packages_dir = project_dir / ".wwp" / "packages"
+    try:
+        _read_manifest(project_dir)
+        packages_dir.mkdir(parents=True, exist_ok=True)
+        url = registry_url + "/api/packages/" + urllib.parse.quote(package_id, safe="") + "/download"
+        print(f"wwp: downloading {package_id}...")
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:
+                data = response.read(50 * 1024 * 1024 + 1)
+        except urllib.error.HTTPError as error:
+            details = error.read().decode("utf-8", errors="replace")
+            try:
+                details = json.loads(details).get("error", details)
+            except json.JSONDecodeError:
+                pass
+            raise RuntimeError(f"Registry request failed (HTTP {error.code}): {details}") from error
+        except urllib.error.URLError as error:
+            raise RuntimeError(f"Could not connect to Registry: {error.reason}") from error
+        if len(data) > 50 * 1024 * 1024:
+            raise ValueError("Downloaded package exceeds the 50 MB limit")
+
+        with tempfile.TemporaryDirectory(prefix="wwp-install-", dir=packages_dir) as temporary:
+            staging = Path(temporary) / "package"
+            staging.mkdir()
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                entries = archive.infolist()
+                if len(entries) > 1000:
+                    raise ValueError("Package archive contains too many files")
+                total = 0
+                names = set()
+                for info in entries:
+                    name = info.filename
+                    mode = (info.external_attr >> 16) & 0xFFFF
+                    if (not name or name.startswith("/") or chr(92) in name
+                            or re.match(r"^[A-Za-z]:", name)
+                            or ".." in Path(name).parts
+                            or (mode & 0o170000) == 0o120000 or name in names):
+                        raise ValueError("Package archive contains an unsafe or duplicate path")
+                    names.add(name)
+                    total += info.file_size
+                    if total > 100 * 1024 * 1024:
+                        raise ValueError("Expanded package exceeds 100 MB")
+                    target = (staging / name).resolve()
+                    if target != staging.resolve() and staging.resolve() not in target.parents:
+                        raise ValueError("Package archive contains an unsafe path")
+                if "project.toml" not in names:
+                    raise ValueError("Package archive must contain root project.toml")
+                archive.extractall(staging)
+
+            manifest = _read_manifest(staging)
+            project = manifest.get("project")
+            if not isinstance(project, dict) or project.get("id") != package_id:
+                raise ValueError("Downloaded package ID does not match the requested ID")
+            name = project.get("name")
+            if not isinstance(name, str) or not re.fullmatch(PACKAGE_NAME_PATTERN, name):
+                raise ValueError("Package name must be a safe import name")
+            version = project.get("version")
+            version_pattern = r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?"
+            if not isinstance(version, str) or not re.fullmatch(version_pattern, version):
+                raise ValueError("Downloaded package has an invalid version")
+            entry = project.get("entry", "main.wws")
+            if (not isinstance(entry, str) or not entry.endswith(".wws")
+                    or Path(entry).is_absolute() or chr(92) in entry
+                    or ".." in Path(entry).parts or not (staging / entry).is_file()
+                    or not (staging / entry).resolve().is_relative_to(staging.resolve())):
+                raise ValueError("Downloaded package has an invalid or missing entry file")
+
+            destination = _safe_package_target(packages_dir, name)
+            if destination.exists():
+                if destination.is_symlink() or not destination.is_dir():
+                    raise ValueError("Refusing to replace unsafe package target")
+                shutil.rmtree(destination)
+            shutil.copytree(staging, destination,
+                            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+
+        lock = _load_lock(project_dir)
+        lock.setdefault("packages", {})[name] = {
+            "type": "registry", "id": package_id, "version": version,
+            "registry": registry_url,
+        }
+        _save_lock(project_dir, lock)
+        print(f"wwp: installed {package_id}@{version} as '{name}'")
+        print(f"wwp: import it with: import {name}")
+        return 0
+    except (OSError, ValueError, RuntimeError, zipfile.BadZipFile) as error:
+        print(f"wwp: {error}", file=sys.stderr)
+        return 1
+
+
 def install_dependencies(
     project_dir: Path | None = None,
     update: bool = False,
@@ -567,6 +668,8 @@ def main(argv: list[str] | None = None) -> int:
     if options.command == "remove":
         return remove_dependency(options.name)
     if options.command == "install":
+        if options.package_id:
+            return install_registry_package(options.package_id, registry_url=options.registry)
         return install_dependencies()
     if options.command == "publish":
         return publish_package(registry_url=options.registry)
