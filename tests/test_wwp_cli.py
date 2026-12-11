@@ -3,7 +3,7 @@ import io
 import json
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from pathlib import Path
 
 from src.wwp_cli import (
@@ -120,7 +120,7 @@ class WWPodeCLITests(unittest.TestCase):
             self.assertEqual(init_project(str(target)), 0)
             (target / ".wwp").mkdir()
             (target / ".wwp" / "ignored.txt").write_text("private", encoding="utf-8")
-            response = unittest.mock.MagicMock()
+            response = MagicMock()
             response.__enter__.return_value = response
             response.read.return_value = json.dumps({
                 "package": {"downloadUrl": "/api/packages/com.example.demo/download"}
