@@ -133,12 +133,60 @@ class Parser:
 
         return ast.ImportDeclaration(paths)
 
-    def _class_declaration(self):
-        """Parse a class declaration containing methods and members."""
+    def _class_declaration(self, is_abstract=False):
+        """Parse a class with optional legacy inheritance."""
         self._expect("class")
         name = self._expect_kind("IDENTIFIER", "class name").value
-        body = self._block()
-        return ast.ClassDeclaration(name, body)
+        parent_name = None
+        if self._match("legacy"):
+            parent_name = self._expect_kind(
+                "IDENTIFIER", "parent class name after 'legacy'"
+            ).value
+        self._expect("{")
+        members = []
+        while not self._at("}"):
+            if self._current().kind == "EOF":
+                token = self._current()
+                raise ParserError(
+                    f"Unterminated class body at {token.line}:{token.column}"
+                )
+            visibility = "public"
+            if self._at("public") or self._at("private"):
+                visibility = self._advance().value
+            is_abstract_member = bool(self._match("abstract"))
+            if self._at("fn"):
+                declaration = self._function_declaration()
+                members.append(ast.ClassMethod(
+                    declaration, visibility, is_abstract_member
+                ))
+            elif is_abstract_member:
+                current = self._current()
+                raise ParserError(
+                    f"Expected 'fn' after 'abstract', got {current.value!r} "
+                    f"at {current.line}:{current.column}"
+                )
+            else:
+                if visibility == "public" and self._current().kind != "IDENTIFIER":
+                    current = self._current()
+                    raise ParserError(
+                        f"Expected class field or method, got {current.value!r} "
+                        f"at {current.line}:{current.column}"
+                    )
+                field_name = self._expect_kind("IDENTIFIER", "field name").value
+                initializer = self._expression() if self._match("=") else None
+                members.append(ast.ClassField(field_name, initializer, visibility))
+            current = self._current()
+            previous = self.tokens[self.position - 1]
+            if (current.kind != "EOF" and current.value != "}"
+                    and current.line == previous.line):
+                raise ParserError(
+                    f"Unexpected token {current.value!r} after class member "
+                    f"at {current.line}:{current.column}"
+                )
+        self._expect("}")
+        return ast.ClassDeclaration(
+            name, ast.BlockStatement(members), parent_name, is_abstract
+        )
 
     def _module_declaration(self):
         """Parse a named module declaration: mod name { ... }."""
@@ -219,6 +267,10 @@ class Parser:
             self._expect(":")
             alternate = self._expression()
             left = ast.ConditionalExpression(left, consequent, alternate)
+        if min_precedence == 1 and self._match("="):
+            if not isinstance(left, (ast.Identifier, ast.MemberExpression)):
+                raise ParserError("Invalid assignment target")
+            left = ast.AssignmentExpression(left, self._expression())
         return left
 
     def _unary(self):
